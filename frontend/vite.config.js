@@ -11,6 +11,10 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: env.API_TARGET || 'http://localhost:4010', // mock από προεπιλογή
           changeOrigin: true,
+          configure: proxy => {
+            // το backend βλέπει το request ως same-origin (χωρίς CORS έλεγχο)
+            proxy.on('proxyReq', proxyReq => proxyReq.removeHeader('origin'))
+          },
         },
       },
     },
