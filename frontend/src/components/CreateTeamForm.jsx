@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ApiError, teamsApi } from '../api/teamsApi'
+import { ApiError } from '../api/client'
+import { teamsApi } from '../api/teamsApi'
 
 export function CreateTeamForm({ onCreated }) {
   const [name, setName] = useState('')

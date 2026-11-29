@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ApiError, teamsApi } from '../api/teamsApi'
+import { ApiError } from '../api/client'
+import { teamsApi } from '../api/teamsApi'
 import { CreateTeamForm } from '../components/CreateTeamForm'
 import { EmptyTeamsState } from '../components/EmptyTeamsState'
 
