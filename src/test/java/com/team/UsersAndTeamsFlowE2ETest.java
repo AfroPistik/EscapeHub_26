@@ -103,7 +103,7 @@ class UsersAndTeamsFlowE2ETest extends IntegrationTestBase {
         expectCommonError(mvc.perform(get("/api/teams/" + teamId).session(bob)),
                 status().isForbidden(), "NOT_A_MEMBER");
         expectCommonError(mvc.perform(get("/api/teams/" + teamId + "/members").session(bob)),
-                status().isForbidden(), "FORBIDDEN");
+                status().isForbidden(), "NOT_A_MEMBER ");
         mvc.perform(get("/api/teams/mine").session(bob))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
@@ -232,7 +232,7 @@ class UsersAndTeamsFlowE2ETest extends IntegrationTestBase {
         mvc.perform(delete("/api/teams/" + teamId + "/members/me").session(bob))
                 .andExpect(status().isNoContent());
         expectCommonError(mvc.perform(get("/api/teams/" + teamId + "/members").session(bob)),
-                status().isForbidden(), "FORBIDDEN");
+                status().isForbidden(), "NOT_A_MEMBER");
         joinTeam(bob, inviteCode);
         mvc.perform(get("/api/teams/" + teamId + "/members").session(bob))
                 .andExpect(status().isOk())
