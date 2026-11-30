@@ -1,4 +1,3 @@
-
 package com.team.common.error;
 
 public enum ErrorCode {
