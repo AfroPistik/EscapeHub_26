@@ -3,7 +3,7 @@
 Όλες οι σημαντικές αλλαγές του project καταγράφονται εδώ.
 Η μορφή βασίζεται στο [Keep a Changelog](https://keepachangelog.com/el/1.1.0/).
 
-## [Sprint 1] - 2026-11-26
+## [0.1.0] - 2026-11-30
 
 ### Προστέθηκαν
 
@@ -19,9 +19,12 @@
 - Ένταξη σε ομάδα με invite code (US-11).
 - Λίστα μελών ομάδας (`GET /api/teams/{id}/members`) (US-12).
 - Αποχώρηση μέλους από ομάδα, με απαγόρευση για τον OWNER (`DELETE /api/teams/{id}/members/me`) (US-13).
+- Αφαίρεση μέλους από τον OWNER (`DELETE /api/teams/{id}/members/{userId}`) (US-14).
 - Κοινή μορφή σφαλμάτων (`ErrorResponse`) και `GlobalExceptionHandler` (US-15).
 - Integration test για την ένταξη σε ομάδα.
 - Frontend: σελίδες εγγραφής και εισόδου, API client, route guard, logout (US-18, US-19).
+- Integration test για την ένταξη σε ομάδα και end-to-end test της ροής χρηστών και ομάδων.
+- Frontend για ομάδες: οι ομάδες μου με φόρμα δημιουργίας, ένταξη με κωδικό, λεπτομέρειες ομάδας με λίστα μελών, αποχώρηση και αφαίρεση μέλους (US-20, US-21, US-22).
 - README με οδηγίες εγκατάστασης και εκτέλεσης, CHANGELOG και QA checklist (US-03).
 
 ### Δεν ολοκληρώθηκαν στο Sprint 1
