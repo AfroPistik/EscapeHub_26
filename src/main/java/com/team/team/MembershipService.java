@@ -1,4 +1,3 @@
-
 package com.team.team;
 
 import com.team.common.error.ConflictException;
@@ -12,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+
 
 @Service
 public class MembershipService {
@@ -70,8 +70,10 @@ public class MembershipService {
 
         if (!teamMemberRepository.existsByTeamIdAndUserId(teamId, user.getId())) {
             throw new ForbiddenException(ErrorCode.NOT_A_MEMBER, "User is not a member of this team");
-        }
-
+        } 
+         {
+           }
+    
         return teamMemberRepository.findByTeamId(teamId)
                 .stream()
                 .map(TeamMemberResponse::from)
@@ -84,6 +86,7 @@ public class MembershipService {
             throw new NotFoundException(ErrorCode.TEAM_NOT_FOUND, "Team not found");
         }
 
+        
         User user = currentUserService.getCurrentUser();
 
         TeamMember member = teamMemberRepository.findByTeamId(teamId)
