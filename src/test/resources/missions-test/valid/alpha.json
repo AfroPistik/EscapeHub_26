@@ -1,0 +1,7 @@
+{
+  "id": "alpha",
+  "title": "Alpha",
+  "description": "Πρώτη αποστολή",
+  "paths": [ { "name": "Βιβλιοθήκη" } ],
+  "answer": "secret"
+}
