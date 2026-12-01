@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "puzzleId": "villa-diodati",
+  "source": "wikidata",
+  "query": {
+    "description": "Χειροκίνητη αναζήτηση στο wikidata.org: πρόσωπα που σχετίζονται με τη Villa Diodati (καλοκαίρι 1816)"
+  },
+  "retrievedAt": "2026-12-01T10:00:00Z",
+  "entities": [
+    { "id": "Q130756009", "label": "Lord Byron", "type": "person" },
+    { "id": "Q509070", "label": "John William Polidori", "type": "person" },
+    { "id": "Q150827", "label": "Mary Shelley", "type": "person" },
+    { "id": "Q93343", "label": "Percy Bysshe Shelley", "type": "person" },
+    { "id": "Q460066", "label": "Claire Clairmont", "type": "person" }
+  ]
+}
