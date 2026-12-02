@@ -1,9 +1,14 @@
 package com.team.mission.engine;
 
+import com.team.mission.api.Action;
 import com.team.mission.api.MissionEngine;
 import com.team.mission.api.MissionState;
-
-import com.team.mission.model.*;
+import com.team.mission.model.Evidence;
+import com.team.mission.model.MissionDefinition;
+import com.team.mission.model.Puzzle;
+import com.team.mission.model.RequiresAll;
+import com.team.mission.model.Stage;
+import com.team.mission.model.Status;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;
@@ -11,6 +16,8 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class StandardMissionEngineTest {
+
+    private final MissionEngine engine = new StandardMissionEngine();
 
     @Test
     void testInitialStateCreation() {
@@ -31,7 +38,6 @@ class StandardMissionEngineTest {
                 Set.of("ev-note-1")
         );
 
-        MissionEngine engine = new StandardMissionEngine();
         MissionState state = engine.initialState(definition);
 
         assertThat(state).isNotNull();
@@ -39,5 +45,19 @@ class StandardMissionEngineTest {
         assertThat(state.revealedEvidenceIds()).containsExactly("ev-note-1");
         assertThat(state.unlockedStageIds()).containsExactly("stage-lab");
         assertThat(state.solvedPuzzleIds()).isEmpty();
+    }
+
+    @Test
+    void canPerformIsFalseWhenMissionIsCompleted() {
+        MissionState completed = new MissionState(Set.of(), Set.of("stage-lab"), Set.of("p1"), Status.COMPLETED);
+
+        assertThat(engine.canPerform(completed, new Action() { })).isFalse();
+    }
+
+    @Test
+    void canPerformIsTrueWhenMissionIsActive() {
+        MissionState active = new MissionState(Set.of(), Set.of("stage-lab"), Set.of(), Status.ACTIVE);
+
+        assertThat(engine.canPerform(active, new Action() { })).isTrue();
     }
 }
