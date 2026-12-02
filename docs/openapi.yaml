@@ -124,6 +124,18 @@ components:
             - OWNER
             - MEMBER
 
+    MissionSummary:
+      type: object
+      description: Mission metadata. Never contains puzzle answers or solutions.
+      properties:
+        id:
+          type: string
+          example: villa-diodati
+        title:
+          type: string
+        description:
+          type: string
+
     ErrorResponse:
       type: object
       required:
@@ -570,4 +582,58 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-                
+               
+  /missions:
+    get:
+      summary: List available missions
+      description: "Required access: Authenticated user"
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: List of missions (empty list if there are none)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MissionSummary'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /missions/{id}:
+    get:
+      summary: Get the details of a mission
+      description: "Required access: Authenticated user"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Mission details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissionSummary'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Mission not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
