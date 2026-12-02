@@ -1,6 +1,6 @@
-
+   
 openapi: 3.0.3
-info:
+inf
   title: EscapeHub API
   version: 1.0.0
   description: OpenAPI specification for EscapeHub Authentication and Teams management.
@@ -91,6 +91,40 @@ components:
         joinedAt:
           type: string
           format: date-time    
+
+    StartMissionRequest:
+      type: object
+      required:
+        - teamId
+      properties:
+        teamId:
+          type: integer
+          format: int64
+
+    MissionSessionResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        teamId:
+          type: integer
+          format: int64
+        missionId:
+          type: string
+          example: villa-diodati
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - COMPLETED
+        startedAt:
+          type: string
+          format: date-time
+
+
+
+
 
     TeamResponse:
       type: object
@@ -268,6 +302,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+
   /users/me:
     get:
       summary: Get current authenticated user profile
@@ -281,8 +316,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserResponse'
+
+  /missions/{id}/start:
+    post:
+      summary: Start a mission for a team
+      description: "Required access: Team OWNER"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartMissionRequest'
+      responses:
+        '201':
+          description: Mission session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissionSessionResponse'
+        '400':
+          description: Validation error (teamId is missing)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
         '401':
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+        '403':
+          description: User is not the OWNER of the team (FORBIDDEN) or is not a member of it (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Mission or team not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The team already has an active session for this mission
           content:
             application/json:
               schema:
