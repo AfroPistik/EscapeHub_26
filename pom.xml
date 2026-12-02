@@ -99,7 +99,8 @@
                             <goal>build-info</goal>
                         </goals>
                     </execution>
-                </executions></plugin>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
