@@ -143,13 +143,13 @@ public final class WikidataExternalSource implements ExternalSource {
         return """
                 SELECT ?item ?itemLabel ?itemDescription ?parentLabel ?spouseLabel WHERE {
                   ?item wdt:P31 wd:Q5 ;
-                        rdfs:label "%s"@en .
+                        rdfs:label "@@NAME@@"@en .
                   OPTIONAL { ?item wdt:P22|wdt:P25 ?parent . }
                   OPTIONAL { ?item wdt:P26 ?spouse . }
                   SERVICE wikibase:label { bd:serviceParam wikibase:language "en,el". }
                 }
                 LIMIT 25
-                """.formatted(escaped);
+                """.replace("@@NAME@@", escaped);
     }
 
     private static URI buildQueryUri(String endpoint, String sparql) {
