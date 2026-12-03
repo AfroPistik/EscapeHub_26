@@ -21,7 +21,9 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -31,10 +33,12 @@ public final class WikidataExternalSource implements ExternalSource {
     public static final String DEFAULT_SPARQL_ENDPOINT = "https://query.wikidata.org/sparql";
     public static final String DEFAULT_USER_AGENT =
             "EscapeHub/1.0 (https://github.com/AfroPistik/EscapeHub_26)";
+    public static final String SPARQL_RESULTS_JSON = "application/sparql-results+json";
     public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(5);
+    private static final int ENTITY_LIMIT = 10;
 
     private final RestClient restClient;
-    private final String sparqlPathOrUri;
+    private final String sparqlEndpoint;
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
@@ -48,12 +52,12 @@ public final class WikidataExternalSource implements ExternalSource {
         );
     }
 
-    public WikidataExternalSource(String baseUrlOrEndpoint,
+    public WikidataExternalSource(String sparqlEndpoint,
                                   String userAgent,
                                   Duration timeout,
                                   ObjectMapper objectMapper,
                                   Clock clock) {
-        Objects.requireNonNull(baseUrlOrEndpoint, "baseUrlOrEndpoint");
+        this.sparqlEndpoint = Objects.requireNonNull(sparqlEndpoint, "sparqlEndpoint");
         Objects.requireNonNull(userAgent, "userAgent");
         Objects.requireNonNull(timeout, "timeout");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
@@ -67,9 +71,8 @@ public final class WikidataExternalSource implements ExternalSource {
         this.restClient = RestClient.builder()
                 .requestFactory(requestFactory)
                 .defaultHeader(HttpHeaders.USER_AGENT, userAgent)
-                .defaultHeader(HttpHeaders.ACCEPT, "application/sparql-results+json")
+                .defaultHeader(HttpHeaders.ACCEPT, SPARQL_RESULTS_JSON)
                 .build();
-        this.sparqlPathOrUri = baseUrlOrEndpoint;
     }
 
     @Override
@@ -84,15 +87,14 @@ public final class WikidataExternalSource implements ExternalSource {
             throw new IllegalArgumentException("Unsupported query type for wikidata: " + query.type());
         }
 
-        Instant now = clock.instant();
         String sparql = buildPersonSparql(query.term());
-        URI targetUri = buildQueryUri(sparqlPathOrUri, sparql);
+        URI targetUri = buildQueryUri(sparqlEndpoint, sparql);
 
         String responseBody;
         try {
             responseBody = restClient.get()
                     .uri(targetUri)
-                    .accept(MediaType.parseMediaType("application/sparql-results+json"))
+                    .accept(MediaType.parseMediaType(SPARQL_RESULTS_JSON))
                     .retrieve()
                     .body(String.class);
         } catch (RestClientResponseException ex) {
@@ -122,7 +124,15 @@ public final class WikidataExternalSource implements ExternalSource {
                     "Failed to connect to Wikidata",
                     ex
             );
+        } catch (RestClientException ex) {
+            throw new ExternalSourceException(
+                    ExternalSourceException.Kind.UPSTREAM_ERROR,
+                    "Unexpected error calling Wikidata",
+                    ex
+            );
         }
+
+        Instant retrievedAt = clock.instant();
 
         if (responseBody == null || responseBody.isBlank()) {
             throw new ExternalSourceException(
@@ -133,23 +143,29 @@ public final class WikidataExternalSource implements ExternalSource {
 
         List<ExternalEntity> entities = parseSparqlBindings(responseBody);
         if (entities.isEmpty()) {
-            return ExternalResult.empty(SOURCE_NAME, query, now);
+            return ExternalResult.empty(SOURCE_NAME, query, retrievedAt);
         }
-        return new ExternalResult(SOURCE_NAME, query, entities, now);
+        return new ExternalResult(SOURCE_NAME, query, entities, retrievedAt);
     }
 
     private static String buildPersonSparql(String personName) {
         String escaped = escapeSparqlLiteral(personName);
         return """
                 SELECT ?item ?itemLabel ?itemDescription ?parentLabel ?spouseLabel WHERE {
-                  ?item wdt:P31 wd:Q5 ;
-                        rdfs:label "@@NAME@@"@en .
+                  {
+                    SELECT ?item WHERE {
+                      ?item wdt:P31 wd:Q5 ;
+                            rdfs:label "@@NAME@@"@en .
+                    }
+                    LIMIT @@LIMIT@@
+                  }
                   OPTIONAL { ?item wdt:P22|wdt:P25 ?parent . }
                   OPTIONAL { ?item wdt:P26 ?spouse . }
                   SERVICE wikibase:label { bd:serviceParam wikibase:language "en,el". }
                 }
-                LIMIT 25
-                """.replace("@@NAME@@", escaped);
+                """
+                .replace("@@NAME@@", escaped)
+                .replace("@@LIMIT@@", Integer.toString(ENTITY_LIMIT));
     }
 
     private static URI buildQueryUri(String endpoint, String sparql) {
@@ -162,7 +178,7 @@ public final class WikidataExternalSource implements ExternalSource {
         JsonNode root;
         try {
             root = objectMapper.readTree(body);
-        } catch (Exception ex) {
+        } catch (JacksonException ex) {
             throw new ExternalSourceException(
                     ExternalSourceException.Kind.INVALID_RESPONSE,
                     "Malformed JSON response from Wikidata",

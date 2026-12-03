@@ -1,9 +1,11 @@
 package com.team.external;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.reset;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
@@ -12,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import java.time.Clock;
@@ -32,6 +35,7 @@ class WikidataExternalSourceTest {
 
     @BeforeEach
     void setUp(WireMockRuntimeInfo wmInfo) {
+        reset();
         source = new WikidataExternalSource(
                 wmInfo.getHttpBaseUrl() + "/sparql",
                 "EscapeHub/1.0 (https://github.com/AfroPistik/EscapeHub_26)",
@@ -42,7 +46,7 @@ class WikidataExternalSourceTest {
     }
 
     @Test
-    void lookupPersonReturnsEntityWithRelationshipsAndSendsUserAgent() {
+    void lookupPersonReturnsEntityWithRelationshipsAndVerifiesRequest() {
         String json = """
                 {
                   "results": {
@@ -86,7 +90,27 @@ class WikidataExternalSourceTest {
         assertEquals(List.of("Percy Bysshe Shelley"), entity.values("spouse"));
 
         verify(getRequestedFor(urlPathEqualTo("/sparql"))
-                .withHeader("User-Agent", equalTo("EscapeHub/1.0 (https://github.com/AfroPistik/EscapeHub_26)")));
+                .withHeader("User-Agent", equalTo("EscapeHub/1.0 (https://github.com/AfroPistik/EscapeHub_26)"))
+                .withHeader("Accept", equalTo("application/sparql-results+json"))
+                .withQueryParam("query", containing("Mary Shelley"))
+                .withQueryParam("query", containing("LIMIT 10")));
+    }
+
+    @Test
+    void escapesSpecialCharactersInPersonName() {
+        stubFor(get(urlPathEqualTo("/sparql"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/sparql-results+json")
+                        .withBody("{\"results\":{\"bindings\":[]}}")));
+
+        ExternalResult result = source.lookup(
+                new ExternalQuery(ExternalQueryType.PERSON, "Test \"Quote\" \\ Slash")
+        );
+
+        assertTrue(result.isEmpty());
+        verify(getRequestedFor(urlPathEqualTo("/sparql"))
+                .withQueryParam("query", containing("Test \\\"Quote\\\" \\\\ Slash")));
     }
 
     @Test
@@ -104,6 +128,14 @@ class WikidataExternalSourceTest {
     }
 
     @Test
+    void unsupportedQueryTypeThrowsIllegalArgumentException() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> source.lookup(new ExternalQuery(ExternalQueryType.BOOK, "Frankenstein"))
+        );
+    }
+
+    @Test
     void mapsHttp429ToRateLimited() {
         stubFor(get(urlPathEqualTo("/sparql"))
                 .willReturn(aResponse().withStatus(429).withBody("Too Many Requests")));
@@ -116,9 +148,33 @@ class WikidataExternalSourceTest {
     }
 
     @Test
-    void mapsHttp500ToUpstreamError() {
+    void mapsHttp4xxToUpstreamError() {
+        stubFor(get(urlPathEqualTo("/sparql"))
+                .willReturn(aResponse().withStatus(400).withBody("Bad Request")));
+
+        ExternalSourceException ex = assertThrows(
+                ExternalSourceException.class,
+                () -> source.lookup(new ExternalQuery(ExternalQueryType.PERSON, "Ada Lovelace"))
+        );
+        assertEquals(ExternalSourceException.Kind.UPSTREAM_ERROR, ex.kind());
+    }
+
+    @Test
+    void mapsHttp5xxToUpstreamError() {
         stubFor(get(urlPathEqualTo("/sparql"))
                 .willReturn(aResponse().withStatus(503).withBody("Service Unavailable")));
+
+        ExternalSourceException ex = assertThrows(
+                ExternalSourceException.class,
+                () -> source.lookup(new ExternalQuery(ExternalQueryType.PERSON, "Ada Lovelace"))
+        );
+        assertEquals(ExternalSourceException.Kind.UPSTREAM_ERROR, ex.kind());
+    }
+
+    @Test
+    void mapsConnectionFaultToUpstreamError() {
+        stubFor(get(urlPathEqualTo("/sparql"))
+                .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
 
         ExternalSourceException ex = assertThrows(
                 ExternalSourceException.class,
@@ -131,6 +187,36 @@ class WikidataExternalSourceTest {
     void mapsInvalidJsonToInvalidResponse() {
         stubFor(get(urlPathEqualTo("/sparql"))
                 .willReturn(aResponse().withStatus(200).withBody("{not valid json")));
+
+        ExternalSourceException ex = assertThrows(
+                ExternalSourceException.class,
+                () -> source.lookup(new ExternalQuery(ExternalQueryType.PERSON, "Ada Lovelace"))
+        );
+        assertEquals(ExternalSourceException.Kind.INVALID_RESPONSE, ex.kind());
+    }
+
+    @Test
+    void mapsJsonWithoutBindingsToInvalidResponse() {
+        stubFor(get(urlPathEqualTo("/sparql"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/sparql-results+json")
+                        .withBody("{}")));
+
+        ExternalSourceException ex = assertThrows(
+                ExternalSourceException.class,
+                () -> source.lookup(new ExternalQuery(ExternalQueryType.PERSON, "Ada Lovelace"))
+        );
+        assertEquals(ExternalSourceException.Kind.INVALID_RESPONSE, ex.kind());
+    }
+
+    @Test
+    void mapsBlankBodyToInvalidResponse() {
+        stubFor(get(urlPathEqualTo("/sparql"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/sparql-results+json")
+                        .withBody("   ")));
 
         ExternalSourceException ex = assertThrows(
                 ExternalSourceException.class,
