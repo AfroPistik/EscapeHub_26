@@ -1,27 +1,69 @@
-
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { addJournalEntry } from "../api/journalApi";
 
 function JournalAddForm({
   sessionId,
-  evidenceList,
-  onEntryAdded
+  evidenceList = [],
+  revealedEvidenceIds = [],
+  existingEntryIds = [],
+  onEntryAdded,
 }) {
   const [selectedEvidence, setSelectedEvidence] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // Εμφανίζουμε μόνο τα αποκαλυμμένα στοιχεία
-  const unlockedEvidence = evidenceList.filter(
-    (evidence) => evidence.unlocked === true
+  const safeEvidenceList = Array.isArray(evidenceList) ? evidenceList : [];
+  const safeRevealedIds = Array.isArray(revealedEvidenceIds)
+    ? revealedEvidenceIds
+    : [];
+  const safeExistingEntryIds = Array.isArray(existingEntryIds)
+    ? existingEntryIds
+    : [];
+
+  const revealedSet = useMemo(
+    () => new Set(safeRevealedIds.map((id) => String(id))),
+    [safeRevealedIds]
   );
+
+  const existingSet = useMemo(
+    () => new Set(safeExistingEntryIds.map((id) => String(id))),
+    [safeExistingEntryIds]
+  );
+
+  // Εμφανίζουμε μόνο τα αποκαλυμμένα στοιχεία
+  const unlockedEvidence = useMemo(
+    () =>
+      safeEvidenceList.filter((evidence) =>
+        revealedSet.has(String(evidence.id))
+      ),
+    [safeEvidenceList, revealedSet]
+  );
+
+  const isDuplicateError = (err) => {
+    const status = err?.status ?? err?.response?.status;
+    const message = String(err?.message || "").toLowerCase();
+
+    return (
+      status === 409 ||
+      message.includes("409") ||
+      message.includes("already") ||
+      message.includes("duplicate") ||
+      message.includes("ήδη") ||
+      message.includes("διπλότυπ")
+    );
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     setError("");
     setSuccess("");
+
+    if (!sessionId) {
+      setError("Λείπει το αναγνωριστικό συνεδρίας.");
+      return;
+    }
 
     if (!selectedEvidence) {
       setError("Επίλεξε ένα στοιχείο.");
@@ -37,20 +79,30 @@ function JournalAddForm({
       return;
     }
 
+    if (existingSet.has(String(evidence.id))) {
+      setError("Αυτό το στοιχείο έχει ήδη προστεθεί στο κοινό ημερολόγιο.");
+      return;
+    }
+
     try {
       setLoading(true);
 
-      await addJournalEntry(sessionId, selectedEvidence);
+      await addJournalEntry(sessionId, evidence.id);
 
       setSuccess("Το στοιχείο προστέθηκε στο κοινό ημερολόγιο!");
-
       setSelectedEvidence("");
 
       if (onEntryAdded) {
-        onEntryAdded();
+        onEntryAdded(evidence.id);
       }
     } catch (err) {
-      setError(err.message);
+      if (isDuplicateError(err)) {
+        setError("Αυτό το στοιχείο έχει ήδη προστεθεί στο κοινό ημερολόγιο.");
+      } else {
+        setError(
+          err?.message || "Παρουσιάστηκε σφάλμα κατά την προσθήκη στο ημερολόγιο."
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -61,31 +113,47 @@ function JournalAddForm({
       <h2>Προσθήκη στο κοινό ημερολόγιο</h2>
 
       <form onSubmit={handleSubmit}>
-        <label htmlFor="evidence">
-          Επίλεξε αποκαλυμμένο στοιχείο:
-        </label>
+        <label htmlFor="evidence">Επίλεξε αποκαλυμμένο στοιχείο:</label>
 
         <select
           id="evidence"
           value={selectedEvidence}
           onChange={(e) => setSelectedEvidence(e.target.value)}
+          disabled={loading}
         >
           <option value="">-- Επιλογή στοιχείου --</option>
 
-          {unlockedEvidence.map((evidence) => (
-            <option key={evidence.id} value={evidence.id}>
-              {evidence.name}
-            </option>
-          ))}
+          {unlockedEvidence.map((evidence) => {
+            const alreadyAdded = existingSet.has(String(evidence.id));
+
+            return (
+              <option
+                key={evidence.id}
+                value={evidence.id}
+                disabled={alreadyAdded}
+              >
+                {evidence.title}
+                {alreadyAdded ? " (Ήδη στο ημερολόγιο)" : ""}
+              </option>
+            );
+          })}
         </select>
 
-        <button type="submit" disabled={loading}>
+        <button type="submit" disabled={loading || unlockedEvidence.length === 0}>
           {loading ? "Προσθήκη..." : "Προσθήκη στο ημερολόγιο"}
         </button>
 
-        {error && <p className="error">{error}</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
 
-        {success && <p className="success">{success}</p>}
+        {success && (
+          <p className="success" role="status">
+            {success}
+          </p>
+        )}
       </form>
 
       {unlockedEvidence.length === 0 && (
