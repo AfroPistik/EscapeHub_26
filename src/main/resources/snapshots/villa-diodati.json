@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "puzzleId": "villa-diodati",
+  "acquisition": {
+    "method": "manual",
+    "url": "https://www.wikidata.org/wiki/Q670519",
+    "note": "Χειροκίνητη αναζήτηση στο wikidata.org: πρόσωπα που σχετίζονται με τη Villa Diodati (καλοκαίρι 1816)"
+  },
+  "source": "wikidata",
+  "query": {
+    "type": "PERSON",
+    "term": "Villa Diodati"
+  },
+  "retrievedAt": "2026-12-02T21:30:19Z",
+  "entities": [
+    {
+      "id": "Q5679",
+      "label": "Lord Byron",
+      "description": "English Romantic poet and lyricist (1788–1824)",
+      "properties": {}
+    },
+    {
+      "id": "Q364264",
+      "label": "John William Polidori",
+      "description": "English writer and physician (1795–1821)",
+      "properties": {}
+    },
+    {
+      "id": "Q47152",
+      "label": "Mary Shelley",
+      "description": "English writer (1797–1851)",
+      "properties": {}
+    },
+    {
+      "id": "Q93343",
+      "label": "Percy Bysshe Shelley",
+      "description": "British Romantic poet (1792–1822)",
+      "properties": {}
+    },
+    {
+      "id": "Q460066",
+      "label": "Claire Clairmont",
+      "description": "Mary Shelley's stepsister, mother of Byron's daughter (1798–1879)",
+      "properties": {}
+    }
+  ]
+}
