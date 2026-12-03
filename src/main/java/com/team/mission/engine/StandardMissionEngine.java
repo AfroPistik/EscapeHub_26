@@ -103,7 +103,7 @@ public class StandardMissionEngine implements MissionEngine {
         Set<String> solved = new HashSet<>(state.solvedPuzzleIds());
         solved.add(puzzle.id());
 
-        evaluateRules(revealed, unlocked, solved);
+        evaluateRules(revealed, solved);
 
         Status nextStatus = (!definition.puzzles().isEmpty()
                 && solved.size() == definition.puzzles().size())
@@ -143,7 +143,7 @@ public class StandardMissionEngine implements MissionEngine {
         Set<String> solved = new HashSet<>(state.solvedPuzzleIds());
         revealed.add(evidenceId);
 
-        evaluateRules(revealed, unlocked, solved);
+        evaluateRules(revealed, solved);
 
         return new Applied(new MissionState(
                 Set.copyOf(revealed),
@@ -162,23 +162,23 @@ public class StandardMissionEngine implements MissionEngine {
             return new Rejected("Cannot combine unrevealed evidence");
         }
 
-        Optional<RequiresAll> matchingRule = definition.rules().stream()
+        var matchingRules = definition.rules().stream()
                 .filter(RequiresAll.class::isInstance)
                 .map(RequiresAll.class::cast)
                 .filter(rule -> !rule.requiredEvidenceIds().isEmpty()
                         && selected.containsAll(rule.requiredEvidenceIds()))
-                .findFirst();
+                .toList();
 
-        if (matchingRule.isEmpty()) {
+        if (matchingRules.isEmpty()) {
             return new Rejected("Selected evidence cannot be combined");
         }
 
         Set<String> revealed = new HashSet<>(state.revealedEvidenceIds());
         Set<String> unlocked = new HashSet<>(state.unlockedStageIds());
         Set<String> solved = new HashSet<>(state.solvedPuzzleIds());
-        unlocked.add(matchingRule.get().targetStageId());
+        matchingRules.forEach(rule -> unlocked.add(rule.targetStageId()));
 
-        evaluateRules(revealed, unlocked, solved);
+        evaluateRules(revealed, solved);
 
         return new Applied(new MissionState(
                 Set.copyOf(revealed),
@@ -199,24 +199,17 @@ public class StandardMissionEngine implements MissionEngine {
                 .anyMatch(stage -> state.unlockedStageIds().contains(stage.id()));
     }
 
-    private void evaluateRules(Set<String> revealed, Set<String> unlocked, Set<String> solved) {
+    private void evaluateRules(Set<String> revealed, Set<String> solved) {
         boolean changed;
         do {
             changed = false;
             for (Rule rule : definition.rules()) {
-                if (rule instanceof RevealWhen revealWhen) {
-                    if (solved.contains(revealWhen.conditionPuzzleId())
-                            && revealed.add(revealWhen.targetEvidenceId())) {
-                        changed = true;
-                    }
-                } else if (rule instanceof RequiresAll requiresAll) {
-                    if (requiresAll.missingEvidence(revealed).isEmpty()
-                            && unlocked.add(requiresAll.targetStageId())) {
-                        changed = true;
-                    }
+                if (rule instanceof RevealWhen revealWhen
+                        && solved.contains(revealWhen.conditionPuzzleId())
+                        && revealed.add(revealWhen.targetEvidenceId())) {
+                    changed = true;
                 }
             }
         } while (changed);
     }
 }
-
