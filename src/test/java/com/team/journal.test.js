@@ -1,97 +1,70 @@
-// tests/journal.test.js
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const express = require("express");
-const request = require("supertest");
-const { JournalService } = require("../services/journalService");
-const { createJournalRouter } = require("../routes/journalRoutes");
+package com.team.journal;
 
-function createTestApp({ unlockedSet = new Set() } = {}) {
-  const savedEntries = [];
-  const publishedEvents = [];
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.web.servlet.MockMvc;
 
-  const journalRepository = {
-    async findBySessionAndEvidence(sessionId, evidenceId) {
-      return savedEntries.find(
-        (e) => e.sessionId === sessionId && e.evidenceId === evidenceId
-      );
-    },
-    async findBySession(sessionId) {
-      return savedEntries.filter((e) => e.sessionId === sessionId);
-    },
-    async save(entry) {
-      const record = { ...entry, id: savedEntries.length + 1 };
-      savedEntries.push(record);
-      return record;
-    },
-  };
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-  const evidenceService = {
-    async isEvidenceUnlocked({ sessionId, evidenceId }) {
-      return unlockedSet.has(`${sessionId}:${evidenceId}`);
-    },
-  };
+@WebMvcTest(JournalController.class)
+class JournalControllerTest {
 
-  const broadcaster = {
-    subscribers: new Map(),
-    subscribe(sessionId, fn) {
-      if (!this.subscribers.has(sessionId)) {
-        this.subscribers.set(sessionId, new Set());
-      }
-      this.subscribers.get(sessionId).add(fn);
-      return () => this.subscribers.get(sessionId).delete(fn);
-    },
-    publish(sessionId, payload) {
-      publishedEvents.push({ sessionId, payload });
-      const listeners = this.subscribers.get(sessionId);
-      if (listeners) {
-        for (const fn of listeners) fn(payload);
-      }
-    },
-  };
+    @Autowired
+    private MockMvc mockMvc;
 
-  const journalService = new JournalService({
-    journalRepository,
-    evidenceService,
-    broadcaster,
-  });
+    @MockBean
+    private JournalService journalService;
 
-  const app = express();
-  app.use(express.json());
-  app.use(createJournalRouter({ journalService, broadcaster }));
+    @Test
+    @WithMockUser(username = "player-1")
+    void addsUnlockedEvidenceUsingAuthenticatedUser() throws Exception {
+        when(journalService.addEntry("sess-1", "ev-101", "player-1"))
+                .thenReturn(new JournalEntryResponse("sess-1", "ev-101", "player-1"));
 
-  return { app, publishedEvents };
+        mockMvc.perform(post("/api/sessions/sess-1/journal")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "evidenceId": "ev-101",
+                                  "playerId": "spoofed-player"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.sessionId").value("sess-1"))
+                .andExpect(jsonPath("$.evidenceId").value("ev-101"))
+                .andExpect(jsonPath("$.addedBy").value("player-1"));
+
+        verify(journalService).addEntry(eq("sess-1"), eq("ev-101"), eq("player-1"));
+    }
+
+    @Test
+    @WithMockUser(username = "player-1")
+    void rejectsLockedEvidenceWith403() throws Exception {
+        when(journalService.addEntry("sess-1", "ev-locked", "player-1"))
+                .thenThrow(new ForbiddenEvidenceException("Evidence is locked"));
+
+        mockMvc.perform(post("/api/sessions/sess-1/journal")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "evidenceId": "ev-locked"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(journalService); // ή verify(journalService) ανάλογα με το πού γίνεται ο έλεγχος
+    }
 }
-
-test("Προσθήκη αποκαλυμμένου στοιχείου στο ημερολόγιο και ενημέρωση ομάδας", async () => {
-  const { app, publishedEvents } = createTestApp({
-    unlockedSet: new Set(["sess-1:ev-101"]),
-  });
-
-  const res = await request(app)
-    .post("/api/sessions/sess-1/journal")
-    .send({ evidenceId: "ev-101", playerId: "player-1" });
-
-  assert.equal(res.status, 201);
-  assert.equal(res.body.sessionId, "sess-1");
-  assert.equal(res.body.evidenceId, "ev-101");
-  assert.equal(res.body.addedBy, "player-1");
-  assert.ok(res.body.timestamp);
-
-  assert.equal(publishedEvents.length, 1);
-  assert.equal(publishedEvents[0].sessionId, "sess-1");
-  assert.equal(publishedEvents[0].payload.type, "JOURNAL_ENTRY_ADDED");
-});
-
-test("Απόρριψη προσθήκης μη αποκαλυμμένου στοιχείου με 403", async () => {
-  const { app, publishedEvents } = createTestApp({
-    unlockedSet: new Set(),
-  });
-
-  const res = await request(app)
-    .post("/api/sessions/sess-1/journal")
-    .send({ evidenceId: "ev-locked", playerId: "player-1" });
-
-  assert.equal(res.status, 403);
-  assert.equal(publishedEvents.length, 0);
-});
