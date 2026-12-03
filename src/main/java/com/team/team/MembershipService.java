@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+
 @Service
 public class MembershipService {
 
@@ -56,7 +57,7 @@ public class MembershipService {
                 .map(TeamMemberResponse::from)
                 .toList();
 
-        return new TeamResponse(team.getId(), team.getName(), team.getInviteCode(), members);
+        return TeamResponse.from(team, members);
     }
 
     @Transactional(readOnly = true)
@@ -68,9 +69,11 @@ public class MembershipService {
         User user = currentUserService.getCurrentUser();
 
         if (!teamMemberRepository.existsByTeamIdAndUserId(teamId, user.getId())) {
-            throw new ForbiddenException(ErrorCode.FORBIDDEN, "User is not a member of this team");
-        }
-
+            throw new ForbiddenException(ErrorCode.NOT_A_MEMBER, "User is not a member of this team");
+        } 
+         {
+           }
+    
         return teamMemberRepository.findByTeamId(teamId)
                 .stream()
                 .map(TeamMemberResponse::from)
@@ -83,13 +86,14 @@ public class MembershipService {
             throw new NotFoundException(ErrorCode.TEAM_NOT_FOUND, "Team not found");
         }
 
+        
         User user = currentUserService.getCurrentUser();
 
         TeamMember member = teamMemberRepository.findByTeamId(teamId)
                 .stream()
                 .filter(m -> m.getUser().getId().equals(user.getId()))
                 .findFirst()
-                .orElseThrow(() -> new ForbiddenException(ErrorCode.FORBIDDEN, "User is not a member of this team"));
+                .orElseThrow(() -> new ForbiddenException(ErrorCode.NOT_A_MEMBER, "User is not a member of this team"));
 
         if (member.getRole() == TeamRole.OWNER) {
             throw new ConflictException(ErrorCode.OWNER_CANNOT_LEAVE, "Owner cannot leave the team");
@@ -107,7 +111,7 @@ public class MembershipService {
         User currentUser = currentUserService.getCurrentUser();
 
         TeamMember requesterMembership = teamMemberRepository.findByTeamIdAndUserId(teamId, currentUser.getId())
-                .orElseThrow(() -> new ForbiddenException(ErrorCode.FORBIDDEN, "User is not a member of this team"));
+                .orElseThrow(() -> new ForbiddenException(ErrorCode.NOT_A_MEMBER, "User is not a member of this team"));
 
         if (requesterMembership.getRole() != TeamRole.OWNER) {
             throw new ForbiddenException(ErrorCode.FORBIDDEN, "Only team owner can remove members");
