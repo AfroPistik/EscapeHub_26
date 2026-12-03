@@ -181,4 +181,3 @@ class StandardMissionEngineTransitionTest {
         assertThat(initial.status()).isEqualTo(Status.ACTIVE);
     }
 }
-
