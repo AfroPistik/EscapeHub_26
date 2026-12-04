@@ -46,7 +46,7 @@ public class StandardMissionEngine implements MissionEngine {
     }
 
     public StandardMissionEngine(MissionDefinition definition) {
-        this.definition = Objects.requireNonNull(definition, "Mission definition must not be null");
+        this.definition = definition;
     }
 
     @Override
