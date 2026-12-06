@@ -1,6 +1,6 @@
-
 package com.team.mission.engine;
 
+import com.team.mission.api.Action;
 import com.team.mission.api.Applied;
 import com.team.mission.api.ApplyResult;
 import com.team.mission.api.CombineEvidence;
@@ -23,6 +23,12 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * Αποστολή δοκιμής:
+ * ev-1 αποκαλυμμένο στην αρχή, ev-2 αποκαλύπτεται όταν λυθεί ο p-1, ev-3 είναι ελεύθερο.
+ * stage-2 ξεκλειδώνει όταν αποκαλυφθούν ev-1 και ev-2, stage-3 όταν αποκαλυφθούν ev-1 και ev-3.
+ * Ο p-2 ανήκει στο stage-2 και απαιτεί τον p-1.
+ */
 class StandardMissionEngineTransitionTest {
 
     private StandardMissionEngine engine;
@@ -36,206 +42,282 @@ class StandardMissionEngineTransitionTest {
 
         var stage1 = new Stage("stage-1", "Είσοδος", Set.of("stage-2"), Set.of("p-1"));
         var stage2 = new Stage("stage-2", "Κρύπτη", Set.of(), Set.of("p-2"));
+        var stage3 = new Stage("stage-3", "Έξοδος", Set.of(), Set.of());
 
         var puzzle1 = new Puzzle("p-1", "Πρώτος γρίφος", "1610", "TEXT_ANSWER", Set.of());
         var puzzle2 = new Puzzle("p-2", "Δεύτερος γρίφος", "ALPHA", "TEXT_ANSWER", Set.of("p-1"));
 
         var revealRule = new RevealWhen("r-reveal", "ev-2", "p-1");
         var unlockRule = new RequiresAll("r-unlock", "stage-2", Set.of("ev-1", "ev-2"));
+        var finalRule = new RequiresAll("r-final", "stage-3", Set.of("ev-1", "ev-3"));
 
         definition = new MissionDefinition(
                 "mission-1",
                 "Αποστολή",
                 "Περιγραφή",
                 Set.of(ev1, ev2, ev3),
-                Set.of(stage1, stage2),
+                Set.of(stage1, stage2, stage3),
                 Set.of(puzzle1, puzzle2),
-                Set.of(revealRule, unlockRule),
+                Set.of(revealRule, unlockRule, finalRule),
                 Set.of("stage-1"),
                 Set.of("ev-1")
         );
-        engine = new StandardMissionEngine(definition);
+        engine = new StandardMissionEngine();
     }
 
-    @Test
-    void submitAnswerSolvesPuzzleAndRevealsEvidence() {
-        MissionState initial = engine.initialState(definition);
+    // ---------- Βοηθητικά ----------
 
-        ApplyResult result = engine.apply(initial, new SubmitAnswer("p-1", "1610"));
+    private MissionState initial() {
+        return engine.initialState(definition);
+    }
 
+    private MissionState applied(MissionState state, Action action) {
+        ApplyResult result = engine.apply(definition, state, action);
         assertThat(result).isInstanceOf(Applied.class);
-        MissionState updated = ((Applied) result).newState();
+        return ((Applied) result).newState();
+    }
+
+    private void assertRejected(ApplyResult result, RejectionReason expected) {
+        assertThat(result).isInstanceOf(Rejected.class);
+        assertThat(((Rejected) result).code()).isEqualTo(expected);
+    }
+
+    private MissionDefinition lockedStageDefinition() {
+        var open = new Stage("stage-open", "Ανοιχτό", Set.of(), Set.of("p-open"));
+        var hidden = new Stage("stage-hidden", "Κρυφό", Set.of(), Set.of("p-hidden"));
+        var pOpen = new Puzzle("p-open", "Ανοιχτός γρίφος", "A", "TEXT_ANSWER", Set.of());
+        var pHidden = new Puzzle("p-hidden", "Κρυφός γρίφος", "B", "TEXT_ANSWER", Set.of());
+        return new MissionDefinition(
+                "mission-locked", "Κλειδωμένη", "Περιγραφή",
+                Set.of(), Set.of(open, hidden), Set.of(pOpen, pHidden), Set.of(),
+                Set.of("stage-open"), Set.of());
+    }
+
+    // ---------- SubmitAnswer ----------
+
+    @Test
+    void solvingPuzzleRevealsEvidenceAndUnlocksStageByRule() {
+        MissionState updated = applied(initial(), new SubmitAnswer("p-1", "1610"));
+
         assertThat(updated.solvedPuzzleIds()).containsExactly("p-1");
         assertThat(updated.revealedEvidenceIds()).containsExactlyInAnyOrder("ev-1", "ev-2");
-        assertThat(updated.unlockedStageIds()).containsExactly("stage-1");
+        assertThat(updated.unlockedStageIds()).containsExactlyInAnyOrder("stage-1", "stage-2");
         assertThat(updated.status()).isEqualTo(Status.ACTIVE);
     }
 
     @Test
-    void combineEvidenceUnlocksTargetStageInNormalFlow() {
-        MissionState initial = engine.initialState(definition);
-        MissionState afterPuzzle = ((Applied) engine.apply(initial, new SubmitAnswer("p-1", "1610"))).newState();
+    void answerIsCaseAndWhitespaceInsensitive() {
+        MissionState afterP1 = applied(initial(), new SubmitAnswer("p-1", "1610"));
 
-        ApplyResult result = engine.apply(afterPuzzle, new CombineEvidence("ev-1", "ev-2"));
+        MissionState afterP2 = applied(afterP1, new SubmitAnswer("p-2", "  alpha "));
 
-        assertThat(result).isInstanceOf(Applied.class);
-        MissionState updated = ((Applied) result).newState();
-        assertThat(updated.unlockedStageIds()).containsExactlyInAnyOrder("stage-1", "stage-2");
+        assertThat(afterP2.solvedPuzzleIds()).containsExactlyInAnyOrder("p-1", "p-2");
     }
 
     @Test
-    void combineEvidenceRejectsWhenTargetStageAlreadyUnlocked() {
-        MissionState initial = engine.initialState(definition);
-        MissionState afterPuzzle = ((Applied) engine.apply(initial, new SubmitAnswer("p-1", "1610"))).newState();
-        MissionState afterCombine = ((Applied) engine.apply(afterPuzzle, new CombineEvidence("ev-1", "ev-2"))).newState();
-
-        ApplyResult duplicateCombine = engine.apply(afterCombine, new CombineEvidence("ev-1", "ev-2"));
-
-        assertThat(duplicateCombine).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) duplicateCombine).code()).isEqualTo(RejectionReason.STAGE_ALREADY_UNLOCKED);
+    void submitAnswerRejectsWrongAnswerAndNullAnswer() {
+        assertRejected(engine.apply(definition, initial(), new SubmitAnswer("p-1", "WRONG")),
+                RejectionReason.INCORRECT_ANSWER);
+        assertRejected(engine.apply(definition, initial(), new SubmitAnswer("p-1", null)),
+                RejectionReason.INCORRECT_ANSWER);
     }
 
     @Test
-    void submitAnswerTransitionsToCompletedWhenAllPuzzlesSolved() {
-        MissionState initial = engine.initialState(definition);
-        MissionState afterP1 = ((Applied) engine.apply(initial, new SubmitAnswer("p-1", "1610"))).newState();
-        MissionState afterCombine = ((Applied) engine.apply(afterP1, new CombineEvidence("ev-1", "ev-2"))).newState();
-
-        ApplyResult result = engine.apply(afterCombine, new SubmitAnswer("p-2", "ALPHA"));
-
-        assertThat(result).isInstanceOf(Applied.class);
-        MissionState completed = ((Applied) result).newState();
-        assertThat(completed.solvedPuzzleIds()).containsExactlyInAnyOrder("p-1", "p-2");
-        assertThat(completed.status()).isEqualTo(Status.COMPLETED);
-    }
-
-    @Test
-    void inspectItemRevealsUnlockedEvidence() {
-        MissionState initial = engine.initialState(definition);
-
-        ApplyResult result = engine.apply(initial, new InspectItem("ev-3"));
-
-        assertThat(result).isInstanceOf(Applied.class);
-        MissionState updated = ((Applied) result).newState();
-        assertThat(updated.revealedEvidenceIds()).containsExactlyInAnyOrder("ev-1", "ev-3");
-    }
-
-    @Test
-    void inspectItemRejectsLockedEvidence() {
-        MissionState initial = engine.initialState(definition);
-
-        ApplyResult result = engine.apply(initial, new InspectItem("ev-2"));
-
-        assertThat(result).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) result).code()).isEqualTo(RejectionReason.EVIDENCE_LOCKED);
+    void submitAnswerRejectsUnknownPuzzle() {
+        assertRejected(engine.apply(definition, initial(), new SubmitAnswer("p-99", "x")),
+                RejectionReason.PUZZLE_NOT_FOUND);
     }
 
     @Test
     void submitAnswerRejectsAlreadySolvedPuzzle() {
-        MissionState initial = engine.initialState(definition);
-        MissionState afterP1 = ((Applied) engine.apply(initial, new SubmitAnswer("p-1", "1610"))).newState();
+        MissionState afterP1 = applied(initial(), new SubmitAnswer("p-1", "1610"));
 
-        ApplyResult result = engine.apply(afterP1, new SubmitAnswer("p-1", "1610"));
-
-        assertThat(result).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) result).code()).isEqualTo(RejectionReason.PUZZLE_ALREADY_SOLVED);
+        assertRejected(engine.apply(definition, afterP1, new SubmitAnswer("p-1", "1610")),
+                RejectionReason.PUZZLE_ALREADY_SOLVED);
     }
 
     @Test
     void submitAnswerRejectsWhenPrerequisitePuzzleNotSolved() {
-        MissionState initial = engine.initialState(definition);
-
-        ApplyResult result = engine.apply(initial, new SubmitAnswer("p-2", "ALPHA"));
-
-        assertThat(result).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) result).code()).isEqualTo(RejectionReason.PREREQUISITE_NOT_SOLVED);
+        assertRejected(engine.apply(definition, initial(), new SubmitAnswer("p-2", "ALPHA")),
+                RejectionReason.PREREQUISITE_NOT_SOLVED);
     }
 
     @Test
-    void submitAnswerRejectsWhenStageIsLocked() {
-        MissionState initial = engine.initialState(definition);
-        MissionState afterP1 = ((Applied) engine.apply(initial, new SubmitAnswer("p-1", "1610"))).newState();
+    void submitAnswerRejectsPuzzleInLockedStage() {
+        MissionDefinition locked = lockedStageDefinition();
+        MissionState state = engine.initialState(locked);
 
-        ApplyResult result = engine.apply(afterP1, new SubmitAnswer("p-2", "ALPHA"));
+        assertRejected(engine.apply(locked, state, new SubmitAnswer("p-hidden", "B")),
+                RejectionReason.STAGE_LOCKED);
+        assertThat(engine.apply(locked, state, new SubmitAnswer("p-open", "A"))).isInstanceOf(Applied.class);
+    }
 
-        assertThat(result).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) result).code()).isEqualTo(RejectionReason.STAGE_LOCKED);
+    // ---------- InspectItem ----------
+
+    @Test
+    void inspectItemRevealsFreeEvidenceAndUnlocksStageByRule() {
+        MissionState updated = applied(initial(), new InspectItem("ev-3"));
+
+        assertThat(updated.revealedEvidenceIds()).containsExactlyInAnyOrder("ev-1", "ev-3");
+        assertThat(updated.unlockedStageIds()).containsExactlyInAnyOrder("stage-1", "stage-3");
+        assertThat(updated.solvedPuzzleIds()).isEmpty();
     }
 
     @Test
-    void combineEvidenceRejectsFewerThanTwoItemsOrDuplicateAndNullIds() {
-        MissionState initial = engine.initialState(definition);
-
-        ApplyResult singleItem = engine.apply(initial, new CombineEvidence(Set.of("ev-1")));
-        ApplyResult duplicateIds = engine.apply(initial, new CombineEvidence("ev-1", "ev-1"));
-        ApplyResult nullId = engine.apply(initial, new CombineEvidence(null, "ev-1"));
-
-        assertThat(singleItem).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) singleItem).code()).isEqualTo(RejectionReason.INSUFFICIENT_EVIDENCE);
-        assertThat(duplicateIds).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) duplicateIds).code()).isEqualTo(RejectionReason.INSUFFICIENT_EVIDENCE);
-        assertThat(nullId).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) nullId).code()).isEqualTo(RejectionReason.INSUFFICIENT_EVIDENCE);
+    void inspectItemRejectsEvidenceLockedByUnsolvedPuzzle() {
+        assertRejected(engine.apply(definition, initial(), new InspectItem("ev-2")),
+                RejectionReason.EVIDENCE_LOCKED);
     }
 
     @Test
-    void applyRejectsActionWhenMissionIsCompleted() {
-        MissionState initial = engine.initialState(definition);
-        MissionState afterP1 = ((Applied) engine.apply(initial, new SubmitAnswer("p-1", "1610"))).newState();
-        MissionState afterCombine = ((Applied) engine.apply(afterP1, new CombineEvidence("ev-1", "ev-2"))).newState();
-        MissionState completed = ((Applied) engine.apply(afterCombine, new SubmitAnswer("p-2", "ALPHA"))).newState();
+    void inspectItemRejectsUnknownAndAlreadyRevealedEvidence() {
+        assertRejected(engine.apply(definition, initial(), new InspectItem("ev-99")),
+                RejectionReason.EVIDENCE_NOT_FOUND);
+        assertRejected(engine.apply(definition, initial(), new InspectItem("ev-1")),
+                RejectionReason.ALREADY_REVEALED);
+    }
 
-        ApplyResult result = engine.apply(completed, new InspectItem("ev-3"));
+    // ---------- CombineEvidence ----------
 
-        assertThat(result).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) result).code()).isEqualTo(RejectionReason.MISSION_NOT_ACTIVE);
+    @Test
+    void combineEvidenceRejectsFewerThanTwoItemsDuplicatesAndNullIds() {
+        MissionState state = initial();
+
+        assertRejected(engine.apply(definition, state, new CombineEvidence(Set.of("ev-1"))),
+                RejectionReason.INSUFFICIENT_EVIDENCE);
+        assertRejected(engine.apply(definition, state, new CombineEvidence("ev-1", "ev-1")),
+                RejectionReason.INSUFFICIENT_EVIDENCE);
+        assertRejected(engine.apply(definition, state, new CombineEvidence(null, "ev-1")),
+                RejectionReason.INSUFFICIENT_EVIDENCE);
     }
 
     @Test
-    void applyRejectsNullArgumentsAndUninitializedDefinition() {
-        StandardMissionEngine uninitializedEngine = new StandardMissionEngine();
-        MissionState initial = uninitializedEngine.initialState(definition);
-
-        ApplyResult nullState = engine.apply(null, new SubmitAnswer("p-1", "1610"));
-        ApplyResult nullAction = engine.apply(initial, null);
-        ApplyResult nullDefinition = uninitializedEngine.apply(initial, new SubmitAnswer("p-1", "1610"));
-
-        assertThat(nullState).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) nullState).code()).isEqualTo(RejectionReason.INVALID_INPUT);
-        assertThat(nullAction).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) nullAction).code()).isEqualTo(RejectionReason.INVALID_INPUT);
-        assertThat(nullDefinition).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) nullDefinition).code()).isEqualTo(RejectionReason.DEFINITION_NOT_INITIALIZED);
+    void combineEvidenceRejectsUnrevealedEvidence() {
+        assertRejected(engine.apply(definition, initial(), new CombineEvidence("ev-1", "ev-2")),
+                RejectionReason.EVIDENCE_NOT_REVEALED);
     }
 
     @Test
-    void canPerformChecksActionValidityAndStatelessOverloadWorksWithoutStoredDefinition() {
-        StandardMissionEngine statelessEngine = new StandardMissionEngine();
-        MissionState initial = statelessEngine.initialState(definition);
+    void combineEvidenceRejectsCombinationWithoutRule() {
+        MissionState state = applied(applied(initial(), new SubmitAnswer("p-1", "1610")), new InspectItem("ev-3"));
 
-        assertThat(statelessEngine.canPerform(definition, initial, new SubmitAnswer("p-1", "1610"))).isTrue();
-        assertThat(statelessEngine.canPerform(definition, initial, new SubmitAnswer("p-2", "ALPHA"))).isFalse();
-        assertThat(statelessEngine.canPerform(definition, initial, new InspectItem("ev-2"))).isFalse();
-
-        ApplyResult applied = statelessEngine.apply(definition, initial, new SubmitAnswer("p-1", "1610"));
-        assertThat(applied).isInstanceOf(Applied.class);
+        assertRejected(engine.apply(definition, state, new CombineEvidence("ev-2", "ev-3")),
+                RejectionReason.INVALID_COMBINATION);
     }
 
     @Test
-    void rejectedActionDoesNotMutateOriginalState() {
-        MissionState initial = engine.initialState(definition);
+    void combineEvidenceRejectsWhenStageWasAlreadyUnlockedAutomatically() {
+        MissionState afterP1 = applied(initial(), new SubmitAnswer("p-1", "1610"));
 
-        ApplyResult wrongAnswer = engine.apply(initial, new SubmitAnswer("p-1", "WRONG"));
-        ApplyResult unrevealedCombine = engine.apply(initial, new CombineEvidence("ev-1", "ev-2"));
+        assertRejected(engine.apply(definition, afterP1, new CombineEvidence("ev-1", "ev-2")),
+                RejectionReason.STAGE_ALREADY_UNLOCKED);
+    }
 
-        assertThat(wrongAnswer).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) wrongAnswer).code()).isEqualTo(RejectionReason.INCORRECT_ANSWER);
-        assertThat(unrevealedCombine).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) unrevealedCombine).code()).isEqualTo(RejectionReason.EVIDENCE_NOT_REVEALED);
-        assertThat(initial.revealedEvidenceIds()).containsExactly("ev-1");
-        assertThat(initial.unlockedStageIds()).containsExactly("stage-1");
-        assertThat(initial.solvedPuzzleIds()).isEmpty();
-        assertThat(initial.status()).isEqualTo(Status.ACTIVE);
+    @Test
+    void combineEvidenceUnlocksStageWhenItIsStillLocked() {
+        // Κατάσταση που προέρχεται από αποθηκευμένα δεδομένα: τα στοιχεία είναι αποκαλυμμένα, το στάδιο όχι.
+        MissionState stored = new MissionState(Set.of("ev-1", "ev-2"), Set.of("stage-1"), Set.of(), Status.ACTIVE);
+
+        MissionState updated = applied(stored, new CombineEvidence("ev-1", "ev-2"));
+
+        assertThat(updated.unlockedStageIds()).containsExactlyInAnyOrder("stage-1", "stage-2");
+        assertThat(updated.revealedEvidenceIds()).containsExactlyInAnyOrder("ev-1", "ev-2");
+    }
+
+    // ---------- Ανενεργή αποστολή και μη έγκυρες είσοδοι ----------
+
+    @Test
+    void applyRejectsEveryActionWhenMissionIsCompleted() {
+        MissionState completed = new MissionState(
+                Set.of("ev-1", "ev-2"), Set.of("stage-1", "stage-2"), Set.of("p-1", "p-2"), Status.COMPLETED);
+
+        assertRejected(engine.apply(definition, completed, new SubmitAnswer("p-1", "1610")),
+                RejectionReason.MISSION_NOT_ACTIVE);
+        assertRejected(engine.apply(definition, completed, new InspectItem("ev-3")),
+                RejectionReason.MISSION_NOT_ACTIVE);
+        assertRejected(engine.apply(definition, completed, new CombineEvidence("ev-1", "ev-2")),
+                RejectionReason.MISSION_NOT_ACTIVE);
+    }
+
+    @Test
+    void applyRejectsNullArguments() {
+        SubmitAnswer action = new SubmitAnswer("p-1", "1610");
+
+        assertRejected(engine.apply(null, initial(), action), RejectionReason.INVALID_INPUT);
+        assertRejected(engine.apply(definition, null, action), RejectionReason.INVALID_INPUT);
+        assertRejected(engine.apply(definition, initial(), null), RejectionReason.INVALID_INPUT);
+    }
+
+    @Test
+    void applyRejectsUnsupportedActionType() {
+        assertRejected(engine.apply(definition, initial(), new Action() { }),
+                RejectionReason.UNSUPPORTED_ACTION);
+    }
+
+    @Test
+    void rejectedActionDoesNotChangeTheState() {
+        MissionState before = initial();
+
+        engine.apply(definition, before, new SubmitAnswer("p-1", "WRONG"));
+        engine.apply(definition, before, new CombineEvidence("ev-1", "ev-2"));
+        engine.apply(definition, before, new InspectItem("ev-2"));
+
+        assertThat(before).isEqualTo(initial());
+    }
+
+    @Test
+    void appliedActionDoesNotChangeThePreviousState() {
+        MissionState before = initial();
+
+        applied(before, new SubmitAnswer("p-1", "1610"));
+
+        assertThat(before).isEqualTo(initial());
+    }
+
+    @Test
+    void sameEngineServesDifferentMissions() {
+        MissionDefinition other = lockedStageDefinition();
+
+        MissionState first = applied(initial(), new SubmitAnswer("p-1", "1610"));
+        MissionState second = engine.initialState(other);
+
+        assertThat(first.solvedPuzzleIds()).containsExactly("p-1");
+        assertThat(second.unlockedStageIds()).containsExactly("stage-open");
+        assertThat(engine.apply(other, second, new SubmitAnswer("p-open", "A"))).isInstanceOf(Applied.class);
+    }
+
+    // ---------- canPerform ----------
+
+    @Test
+    void canPerformChecksPuzzleConditionsButNotTheAnswer() {
+        MissionState state = initial();
+
+        assertThat(engine.canPerform(definition, state, new SubmitAnswer("p-1", "1610"))).isTrue();
+        assertThat(engine.canPerform(definition, state, new SubmitAnswer("p-1", "WRONG"))).isTrue();
+        assertThat(engine.canPerform(definition, state, new SubmitAnswer("p-2", "ALPHA"))).isFalse();
+        assertThat(engine.canPerform(definition, state, new SubmitAnswer("p-99", "x"))).isFalse();
+    }
+
+    @Test
+    void canPerformChecksInspectAndCombine() {
+        MissionState state = initial();
+        MissionState stored = new MissionState(Set.of("ev-1", "ev-2"), Set.of("stage-1"), Set.of(), Status.ACTIVE);
+
+        assertThat(engine.canPerform(definition, state, new InspectItem("ev-3"))).isTrue();
+        assertThat(engine.canPerform(definition, state, new InspectItem("ev-2"))).isFalse();
+        assertThat(engine.canPerform(definition, state, new CombineEvidence("ev-1", "ev-2"))).isFalse();
+        assertThat(engine.canPerform(definition, stored, new CombineEvidence("ev-1", "ev-2"))).isTrue();
+    }
+
+    @Test
+    void canPerformIsFalseForCompletedMissionNullsAndUnsupportedAction() {
+        MissionState completed = new MissionState(Set.of(), Set.of(), Set.of("p-1", "p-2"), Status.COMPLETED);
+        SubmitAnswer action = new SubmitAnswer("p-1", "1610");
+
+        assertThat(engine.canPerform(definition, completed, action)).isFalse();
+        assertThat(engine.canPerform(null, initial(), action)).isFalse();
+        assertThat(engine.canPerform(definition, null, action)).isFalse();
+        assertThat(engine.canPerform(definition, initial(), null)).isFalse();
+        assertThat(engine.canPerform(definition, initial(), new Action() { })).isFalse();
     }
 }
-

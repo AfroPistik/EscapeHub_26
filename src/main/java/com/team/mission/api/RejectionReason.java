@@ -1,10 +1,9 @@
-
 package com.team.mission.api;
 
+/** Κωδικοί απόρριψης, ώστε οι άλλες ομάδες να τους αντιστοιχίζουν σε HTTP codes (403, 409 κ.λπ.). */
 public enum RejectionReason {
     INVALID_INPUT,
     MISSION_NOT_ACTIVE,
-    DEFINITION_NOT_INITIALIZED,
     UNSUPPORTED_ACTION,
     PUZZLE_NOT_FOUND,
     PUZZLE_ALREADY_SOLVED,
