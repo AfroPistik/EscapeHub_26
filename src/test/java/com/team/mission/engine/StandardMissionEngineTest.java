@@ -3,6 +3,7 @@ package com.team.mission.engine;
 import com.team.mission.api.Action;
 import com.team.mission.api.MissionEngine;
 import com.team.mission.api.MissionState;
+import com.team.mission.api.SubmitAnswer;
 import com.team.mission.model.Evidence;
 import com.team.mission.model.MissionDefinition;
 import com.team.mission.model.Puzzle;
@@ -14,19 +15,18 @@ import org.junit.jupiter.api.Test;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class StandardMissionEngineTest {
 
     private final MissionEngine engine = new StandardMissionEngine();
 
-    @Test
-    void testInitialStateCreation() {
+    private MissionDefinition sampleDefinition() {
         var evidence = new Evidence("ev-note-1", "Σημείωση", true, "LOCAL_TEXT", null, "Περιεχόμενο");
         var stage = new Stage("stage-lab", "Εργαστήριο", Set.of(), Set.of());
         var puzzle = new Puzzle("p1", "Γρίφος", "1610", "TEXT_ANSWER", Set.of());
         var rule = new RequiresAll("rule-1", "stage-final", Set.of("ev-note-1"));
-
-        var definition = new MissionDefinition(
+        return new MissionDefinition(
                 "alchemist-tower-1650",
                 "Ο Πύργος του Αλχημιστή",
                 "Περιγραφή",
@@ -37,27 +37,39 @@ class StandardMissionEngineTest {
                 Set.of("stage-lab"),
                 Set.of("ev-note-1")
         );
+    }
 
-        MissionState state = engine.initialState(definition);
+    @Test
+    void testInitialStateCreation() {
+        MissionState state = engine.initialState(sampleDefinition());
 
         assertThat(state).isNotNull();
-        assertThat(state.status()).isEqualTo(Status.ACTIVE);
         assertThat(state.revealedEvidenceIds()).containsExactly("ev-note-1");
         assertThat(state.unlockedStageIds()).containsExactly("stage-lab");
         assertThat(state.solvedPuzzleIds()).isEmpty();
+        assertThat(state.status()).isEqualTo(Status.ACTIVE);
+    }
+
+    @Test
+    void initialStateRequiresDefinition() {
+        assertThatThrownBy(() -> engine.initialState(null))
+                .isInstanceOf(NullPointerException.class);
     }
 
     @Test
     void canPerformIsFalseWhenMissionIsCompleted() {
+        MissionDefinition definition = sampleDefinition();
         MissionState completed = new MissionState(Set.of(), Set.of("stage-lab"), Set.of("p1"), Status.COMPLETED);
 
-        assertThat(engine.canPerform(completed, new Action() { })).isFalse();
+        assertThat(engine.canPerform(definition, completed, new SubmitAnswer("p1", "1610"))).isFalse();
     }
 
     @Test
-    void canPerformIsTrueWhenMissionIsActive() {
+    void canPerformIsTrueForValidActionOnActiveMission() {
+        MissionDefinition definition = sampleDefinition();
         MissionState active = new MissionState(Set.of(), Set.of("stage-lab"), Set.of(), Status.ACTIVE);
 
-        assertThat(engine.canPerform(active, new Action() { })).isTrue();
+        assertThat(engine.canPerform(definition, active, new SubmitAnswer("p1", "1610"))).isTrue();
+        assertThat(engine.canPerform(definition, active, new Action() { })).isFalse();
     }
 }
