@@ -29,7 +29,7 @@ const JournalPanel = ({ sessionId }) => {
         }
 
         const data = await response.json();
-        setEntries(data);
+        setEntries(Array.isArray(data) ? data : []);
       } catch (err) {
         setError(err.message);
       } finally {
@@ -69,25 +69,33 @@ const JournalPanel = ({ sessionId }) => {
         </p>
       ) : (
         <ul className="space-y-4">
-          {entries.map((entry) => (
-            <li 
-              key={entry.id} 
-              className="p-4 bg-gray-50 rounded-md border border-gray-200 hover:bg-gray-100 transition"
-            >
-              <div className="flex justify-between items-start mb-2">
-                <span className="font-medium text-blue-700">
-                  {entry.authorName || 'Μέλος Ομάδας'}
-                </span>
-                <time className="text-xs text-gray-400">
-                  {new Date(entry.createdAt).toLocaleString('el-GR', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  })}
-                </time>
-              </div>
-              <p className="text-gray-700 whitespace-pre-line">{entry.content}</p>
-            </li>
-          ))}
+          {entries.map((entry, index) => {
+            const entryKey = entry.id ?? `${entry.sessionId ?? sessionId}-${entry.evidenceId ?? index}`;
+
+            return (
+              <li
+                key={entryKey}
+                className="p-4 bg-gray-50 rounded-md border border-gray-200 hover:bg-gray-100 transition"
+              >
+                <div className="flex justify-between items-start mb-2">
+                  <span className="font-medium text-blue-700">
+                    Χρήστης #{entry.addedByUserId ?? '—'}
+                  </span>
+                  {entry.createdAt && (
+                    <time className="text-xs text-gray-400">
+                      {new Date(entry.createdAt).toLocaleString('el-GR', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })}
+                    </time>
+                  )}
+                </div>
+                <p className="text-gray-700">
+                  Στοιχείο: <span className="font-mono">{entry.evidenceId ?? '—'}</span>
+                </p>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
