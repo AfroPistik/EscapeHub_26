@@ -6,14 +6,18 @@ function getFriendlyJournalError(error, fallbackMessage, statusMessages = {}) {
       return statusMessages[error.status];
     }
 
-    // Αν το backend επιστρέφει ProblemDetail με detail/title, χρησιμοποίησέ το μόνο αν δεν είναι ωμό JSON
     const detail = error.problemDetail?.detail || error.problemDetail?.title;
-    if (detail && !detail.trim().startsWith("{")) {
-      return detail;
+    if (typeof detail === "string" && detail.trim() && !detail.trim().startsWith("{")) {
+      return detail.trim();
     }
   }
 
-  if (error?.message && !error.message.trim().startsWith("{")) {
+  if (
+    error instanceof Error &&
+    !(error instanceof ApiError) &&
+    error.message &&
+    !error.message.trim().startsWith("{")
+  ) {
     return error.message;
   }
 
@@ -37,7 +41,7 @@ export async function addJournalEntry(sessionId, evidenceId) {
         409: "Το στοιχείο έχει ήδη προστεθεί στο ημερολόγιο.",
       }
     );
-    throw new Error(message);
+    throw new Error(message, { cause: error });
   }
 }
 
@@ -55,6 +59,6 @@ export async function getJournalEntries(sessionId) {
         404: "Η συνεδρία ή το ημερολόγιό της δεν βρέθηκε.",
       }
     );
-    throw new Error(message);
+    throw new Error(message, { cause: error });
   }
 }
