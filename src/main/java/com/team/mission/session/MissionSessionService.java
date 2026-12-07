@@ -14,8 +14,14 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 @Service
 public class MissionSessionService {
+
+    /** Η session και αν δημιουργήθηκε τώρα (true) ή υπήρχε ήδη ενεργή (false). */
+    public record StartResult(MissionSessionResponse session, boolean created) {
+    }
 
     private final MissionCatalog missionCatalog;
     private final TeamRepository teamRepository;
@@ -36,7 +42,7 @@ public class MissionSessionService {
     }
 
     @Transactional
-    public MissionSessionResponse start(String missionId, Long teamId) {
+    public StartResult start(String missionId, Long teamId) {
         if (!missionCatalog.exists(missionId)) {
             throw new NotFoundException(ErrorCode.NOT_FOUND, "Mission not found");
         }
@@ -53,9 +59,10 @@ public class MissionSessionService {
             throw new ForbiddenException(ErrorCode.FORBIDDEN, "Only the team owner can start a mission");
         }
 
-        if (missionSessionRepository.existsByTeamIdAndMissionIdAndStatus(
-                teamId, missionId, MissionSessionStatus.ACTIVE)) {
-            throw new ConflictException(ErrorCode.CONFLICT, "The team already has an active session for this mission");
+        Optional<MissionSession> active = missionSessionRepository.findByTeamIdAndMissionIdAndStatus(
+                teamId, missionId, MissionSessionStatus.ACTIVE);
+        if (active.isPresent()) {
+            return new StartResult(MissionSessionResponse.from(active.get()), false);
         }
 
         MissionSession session = new MissionSession();
@@ -65,7 +72,7 @@ public class MissionSessionService {
         session.setStartedBy(userId);
 
         try {
-            return MissionSessionResponse.from(missionSessionRepository.saveAndFlush(session));
+            return new StartResult(MissionSessionResponse.from(missionSessionRepository.saveAndFlush(session)), true);
         } catch (DataIntegrityViolationException ex) {
             // Δύο αιτήματα την ίδια στιγμή: η βάση (unique index) κρατά μόνο ένα ενεργό.
             throw new ConflictException(ErrorCode.CONFLICT, "The team already has an active session for this mission");
