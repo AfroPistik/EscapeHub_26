@@ -1,0 +1,1 @@
+ALTER TABLE mission_sessions ADD COLUMN completed_at TIMESTAMPTZ;
