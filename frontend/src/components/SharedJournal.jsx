@@ -3,49 +3,56 @@ import { getJournalEntries } from "../api/journalApi";
 
 const POLL_INTERVAL_MS = 3000;
 
-function SharedJournal({ sessionId }) {
+function SharedJournal({ sessionId, refreshTrigger = 0 }) {
   const [entries, setEntries] = useState([]);
   const [error, setError] = useState("");
 
-  const loadEntries = useCallback(async () => {
-    if (!sessionId) return;
-
-    try {
-      const data = await getJournalEntries(sessionId);
-      setEntries(data);
-      setError("");
-    } catch (err) {
-      setError(err.message);
-    }
-  }, [sessionId]);
-
-  useEffect(() => {
-    let active = true;
-
-    const poll = async () => {
-      if (!sessionId) return;
+  const loadEntries = useCallback(
+    async (isCancelled = () => false) => {
+      if (!sessionId) {
+        if (!isCancelled()) {
+          setEntries([]);
+          setError("");
+        }
+        return;
+      }
 
       try {
         const data = await getJournalEntries(sessionId);
-        if (active) {
-          setEntries(data);
+        if (!isCancelled()) {
+          setEntries(Array.isArray(data) ? data : []);
           setError("");
         }
       } catch (err) {
-        if (active) {
-          setError(err.message);
+        if (!isCancelled()) {
+          setError(err.message || "Σφάλμα φόρτωσης ημερολογίου.");
         }
       }
-    };
+    },
+    [sessionId]
+  );
 
-    poll();
-    const intervalId = setInterval(poll, POLL_INTERVAL_MS);
+  useEffect(() => {
+    let cancelled = false;
+    const isCancelled = () => cancelled;
+
+    loadEntries(isCancelled);
+
+    if (!sessionId) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const intervalId = setInterval(() => {
+      loadEntries(isCancelled);
+    }, POLL_INTERVAL_MS);
 
     return () => {
-      active = false;
+      cancelled = true;
       clearInterval(intervalId);
     };
-  }, [sessionId]);
+  }, [sessionId, refreshTrigger, loadEntries]);
 
   return (
     <div className="shared-journal">
@@ -57,17 +64,15 @@ function SharedJournal({ sessionId }) {
         <p>Δεν έχουν προστεθεί ακόμη στοιχεία.</p>
       ) : (
         <ul>
-          {entries.map((entry) => {
-            const instantValue = entry.createdAt ?? entry.timestamp;
-            const formattedDate = instantValue
-              ? new Date(instantValue).toLocaleString("el-GR")
-              : "";
+          {entries.map((entry, index) => {
+            const entryKey =
+              entry.id ??
+              `${entry.sessionId ?? sessionId}-${entry.evidenceId}-${entry.addedBy}-${index}`;
 
             return (
-              <li key={entry.id}>
+              <li key={entryKey}>
                 <strong>Στοιχείο #{entry.evidenceId}</strong>
-                <p>Προστέθηκε από παίκτη #{entry.addedById}</p>
-                {formattedDate && <small>{formattedDate}</small>}
+                <p>Προστέθηκε από παίκτη #{entry.addedBy}</p>
               </li>
             );
           })}
