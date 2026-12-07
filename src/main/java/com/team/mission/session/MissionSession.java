@@ -46,6 +46,9 @@ public class MissionSession {
     @Column(name = "started_at", nullable = false, insertable = false, updatable = false)
     private Instant startedAt;
 
+    @Column(name = "completed_at")
+    private Instant completedAt;
+
     @JdbcTypeCode(SqlTypes.ARRAY)
     @Column(name = "revealed_evidence_ids", nullable = false)
     private List<String> revealedEvidenceIds = new ArrayList<>();
@@ -98,9 +101,15 @@ public class MissionSession {
         return startedAt;
     }
 
-    /**
-     * Η αποθηκευμένη πρόοδος ως {@link MissionState} για τη μηχανή αποστολής.
-     */
+    public Instant getCompletedAt() {
+        return completedAt;
+    }
+
+    public void setCompletedAt(Instant completedAt) {
+        this.completedAt = completedAt;
+    }
+
+    /** Η αποθηκευμένη πρόοδος ως {@link MissionState} για τη μηχανή αποστολής. */
     public MissionState toState() {
         return new MissionState(
                 Set.copyOf(revealedEvidenceIds),
@@ -110,8 +119,8 @@ public class MissionSession {
     }
 
     /**
-     * Αποθηκεύει τα σύνολα της νέας κατάστασης. Το status (και η ώρα ολοκλήρωσης)
-     * ενημερώνεται χωριστά, στο #164.
+     * Αποθηκεύει τα σύνολα της νέας κατάστασης. Το status και η ώρα ολοκλήρωσης
+     * ενημερώνονται από το MissionSessionCompletionService (#164).
      */
     public void updateProgress(MissionState state) {
         this.revealedEvidenceIds = new ArrayList<>(new TreeSet<>(state.revealedEvidenceIds()));

@@ -1,6 +1,5 @@
-   
 openapi: 3.0.3
-inf
+info:
   title: EscapeHub API
   version: 1.0.0
   description: OpenAPI specification for EscapeHub Authentication and Teams management.
@@ -87,10 +86,10 @@ components:
           enum:
             - OWNER
             - MEMBER
-      
+
         joinedAt:
           type: string
-          format: date-time    
+          format: date-time
 
     StartMissionRequest:
       type: object
@@ -336,6 +335,12 @@ paths:
             schema:
               $ref: '#/components/schemas/StartMissionRequest'
       responses:
+        '200':
+          description: The team already has an active session for this mission, so that session is returned (no new session is created)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissionSessionResponse'
         '201':
           description: Mission session created
           content:
@@ -369,7 +374,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: The team already has an active session for this mission
+          description: Two simultaneous start requests for the same team and mission; the database allows only one active session, so the second one is rejected
           content:
             application/json:
               schema:
@@ -669,7 +674,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-               
+
   /missions:
     get:
       summary: List available missions
@@ -723,4 +728,3 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-
