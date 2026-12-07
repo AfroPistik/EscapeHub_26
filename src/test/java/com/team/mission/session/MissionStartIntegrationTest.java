@@ -72,17 +72,19 @@ class MissionStartIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void start_whenActiveSessionExists_returns409AndDoesNotCreateSecondOne() throws Exception {
+    void start_whenActiveSessionExists_returns200WithSameSessionAndDoesNotCreateSecondOne() throws Exception {
         MockHttpSession alice = loginAs("alice");
         long teamId = createTeamId(alice, "Alpha Team");
         mvc.perform(post("/api/missions/" + MISSION + "/start")
                         .session(alice).contentType(MediaType.APPLICATION_JSON).content(body(teamId)))
                 .andExpect(status().isCreated());
+        Long existingSessionId = jdbcTemplate.queryForObject("select id from mission_sessions", Long.class);
 
         mvc.perform(post("/api/missions/" + MISSION + "/start")
                         .session(alice).contentType(MediaType.APPLICATION_JSON).content(body(teamId)))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("CONFLICT"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(existingSessionId))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
 
         assertEquals(1, sessionCount());
     }

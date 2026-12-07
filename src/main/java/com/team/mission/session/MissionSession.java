@@ -38,6 +38,9 @@ public class MissionSession {
     @Column(name = "started_at", nullable = false, insertable = false, updatable = false)
     private Instant startedAt;
 
+    @Column(name = "completed_at")
+    private Instant completedAt;
+
     public Long getId() {
         return id;
     }
@@ -76,5 +79,13 @@ public class MissionSession {
 
     public Instant getStartedAt() {
         return startedAt;
+    }
+
+    public Instant getCompletedAt() {
+        return completedAt;
+    }
+
+    public void setCompletedAt(Instant completedAt) {
+        this.completedAt = completedAt;
     }
 }

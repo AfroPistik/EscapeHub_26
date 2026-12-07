@@ -20,7 +20,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -82,12 +84,13 @@ class MissionSessionServiceTest {
     @Test
     void start_asOwner_savesActiveSessionAndReturnsIt() {
         givenMissionAndTeamExistAndUserHasRole(TeamRole.OWNER);
-        when(missionSessionRepository.existsByTeamIdAndMissionIdAndStatus(
-                TEAM_ID, MISSION, MissionSessionStatus.ACTIVE)).thenReturn(false);
+        when(missionSessionRepository.findByTeamIdAndMissionIdAndStatus(
+                TEAM_ID, MISSION, MissionSessionStatus.ACTIVE)).thenReturn(Optional.empty());
         when(missionSessionRepository.saveAndFlush(any(MissionSession.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        MissionSessionResponse response = service.start(MISSION, TEAM_ID);
+        MissionSessionService.StartResult result = service.start(MISSION, TEAM_ID);
+        MissionSessionResponse response = result.session();
 
         ArgumentCaptor<MissionSession> captor = ArgumentCaptor.forClass(MissionSession.class);
         verify(missionSessionRepository).saveAndFlush(captor.capture());
@@ -95,6 +98,7 @@ class MissionSessionServiceTest {
         assertEquals(MISSION, captor.getValue().getMissionId());
         assertEquals(MissionSessionStatus.ACTIVE, captor.getValue().getStatus());
         assertEquals(USER_ID, captor.getValue().getStartedBy());
+        assertTrue(result.created());
         assertEquals(MISSION, response.missionId());
         assertEquals(MissionSessionStatus.ACTIVE, response.status());
     }
@@ -141,21 +145,28 @@ class MissionSessionServiceTest {
     }
 
     @Test
-    void start_whenActiveSessionAlreadyExists_throwsConflict() {
+    void start_whenActiveSessionAlreadyExists_returnsExistingSessionWithoutCreatingNew() {
         givenMissionAndTeamExistAndUserHasRole(TeamRole.OWNER);
-        when(missionSessionRepository.existsByTeamIdAndMissionIdAndStatus(
-                TEAM_ID, MISSION, MissionSessionStatus.ACTIVE)).thenReturn(true);
+        MissionSession existing = new MissionSession();
+        existing.setTeamId(TEAM_ID);
+        existing.setMissionId(MISSION);
+        existing.setStatus(MissionSessionStatus.ACTIVE);
+        when(missionSessionRepository.findByTeamIdAndMissionIdAndStatus(
+                TEAM_ID, MISSION, MissionSessionStatus.ACTIVE)).thenReturn(Optional.of(existing));
 
-        assertThrows(ConflictException.class, () -> service.start(MISSION, TEAM_ID));
+        MissionSessionService.StartResult result = service.start(MISSION, TEAM_ID);
 
+        assertFalse(result.created());
+        assertEquals(MISSION, result.session().missionId());
+        assertEquals(MissionSessionStatus.ACTIVE, result.session().status());
         verify(missionSessionRepository, never()).saveAndFlush(any());
     }
 
     @Test
     void start_whenDatabaseRejectsSecondActiveSession_throwsConflict() {
         givenMissionAndTeamExistAndUserHasRole(TeamRole.OWNER);
-        when(missionSessionRepository.existsByTeamIdAndMissionIdAndStatus(
-                TEAM_ID, MISSION, MissionSessionStatus.ACTIVE)).thenReturn(false);
+        when(missionSessionRepository.findByTeamIdAndMissionIdAndStatus(
+                TEAM_ID, MISSION, MissionSessionStatus.ACTIVE)).thenReturn(Optional.empty());
         when(missionSessionRepository.saveAndFlush(any(MissionSession.class)))
                 .thenThrow(new DataIntegrityViolationException("uq_mission_sessions_one_active"));
 
