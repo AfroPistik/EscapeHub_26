@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useParams } from "react-router-dom";
 
+import apiClient from "./apiClient";
 import JournalAddForm from "./JournalAddForm";
 import SharedJournal from "./SharedJournal";
 
@@ -8,6 +9,7 @@ function JournalPage() {
   const { sessionId } = useParams();
 
   const [evidenceList, setEvidenceList] = useState([]);
+  const [entriesList, setEntriesList] = useState([]);
   const [loadingEvidence, setLoadingEvidence] = useState(true);
   const [evidenceError, setEvidenceError] = useState(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
@@ -22,19 +24,16 @@ function JournalPage() {
       setEvidenceError(null);
 
       try {
-        const response = await fetch(`/api/sessions/${sessionId}/evidence`, {
+        const data = await apiClient(`/api/sessions/${sessionId}/evidence`, {
           signal: controller.signal,
         });
 
-        if (!response.ok) {
-          throw new Error("Αποτυχία φόρτωσης στοιχείων από τον διακομιστή.");
-        }
-
-        const data = await response.json();
         setEvidenceList(Array.isArray(data) ? data : []);
       } catch (err) {
         if (err.name !== "AbortError") {
-          setEvidenceError(err.message);
+          setEvidenceError(
+            err.message || "Σφάλμα κατά τη φόρτωση των στοιχείων."
+          );
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -48,6 +47,33 @@ function JournalPage() {
     return () => controller.abort();
   }, [sessionId]);
 
+  const loadEntries = useCallback(
+    async (signal) => {
+      if (!sessionId) return;
+
+      try {
+        const data = await apiClient(`/api/sessions/${sessionId}/journal`, {
+          signal,
+        });
+        setEntriesList(Array.isArray(data) ? data : []);
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          console.error("Αποτυχία φόρτωσης καταχωρήσεων ημερολογίου:", err);
+        }
+      }
+    },
+    [sessionId]
+  );
+
+  useEffect(() => {
+    if (!sessionId) return;
+
+    const controller = new AbortController();
+    loadEntries(controller.signal);
+
+    return () => controller.abort();
+  }, [sessionId, refreshTrigger, loadEntries]);
+
   const handleEntryAdded = () => {
     setRefreshTrigger((prev) => prev + 1);
   };
@@ -55,6 +81,13 @@ function JournalPage() {
   if (!sessionId) {
     return <div>Δεν ορίστηκε αναγνωριστικό συνεδρίας (sessionId).</div>;
   }
+
+  // Προσαρμόστε το φίλτρο εάν τα στοιχεία έχουν πεδίο όπως `revealed` ή `isRevealed`
+  const revealedEvidenceIds = evidenceList
+    .filter((item) => item.revealed !== false && item.isRevealed !== false)
+    .map((item) => item.id ?? item.evidenceId);
+
+  const existingEntryIds = entriesList.map((entry) => entry.id ?? entry.entryId);
 
   return (
     <div>
@@ -66,14 +99,13 @@ function JournalPage() {
         <JournalAddForm
           sessionId={sessionId}
           evidenceList={evidenceList}
+          revealedEvidenceIds={revealedEvidenceIds}
+          existingEntryIds={existingEntryIds}
           onEntryAdded={handleEntryAdded}
         />
       )}
 
-      <SharedJournal
-        sessionId={sessionId}
-        refreshTrigger={refreshTrigger}
-      />
+      <SharedJournal sessionId={sessionId} entries={entriesList} />
     </div>
   );
 }
