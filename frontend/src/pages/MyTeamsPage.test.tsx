@@ -1,3 +1,4 @@
+import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,12 +25,12 @@ vi.mock('../auth/AuthContext', () => ({
 
 function renderWithRouter(initialEntries = ['/teams']) {
   return render(
-    <MemoryRouter initialEntries={initialEntries}>
-      <Routes>
-        <Route path="/teams" element={<MyTeamsPage />} />
-        <Route path="/teams/:id" element={<TeamDetailPage />} />
-      </Routes>
-    </MemoryRouter>,
+      <MemoryRouter initialEntries={initialEntries}>
+        <Routes>
+          <Route path="/teams" element={<MyTeamsPage />} />
+          <Route path="/teams/:id" element={<TeamDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
   )
 }
 
@@ -59,26 +60,26 @@ describe('MyTeamsPage', () => {
 
     expect(await screen.findByText(/Δεν έχετε ακόμη ομάδες/i)).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: /Ένταξη με κωδικό πρόσκλησης/i }),
+        screen.getByRole('link', { name: /Ένταξη με κωδικό πρόσκλησης/i }),
     ).toBeInTheDocument()
     expect(screen.getByLabelText(/Όνομα ομάδας/i)).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /Δημιουργία ομάδας/i }),
+        screen.getByRole('button', { name: /Δημιουργία ομάδας/i }),
     ).toBeInTheDocument()
   })
 
   it('εμφανίζει μήνυμα σφάλματος όταν αποτύχει η φόρτωση της λίστας ομάδων', async () => {
     vi.mocked(teamsApi.getMyTeams).mockRejectedValue(
-      new ApiError(500, {
-        code: 'INTERNAL_ERROR',
-        message: 'Αποτυχία φόρτωσης ομάδων',
-      }),
+        new ApiError(500, {
+          code: 'INTERNAL_ERROR',
+          message: 'Αποτυχία φόρτωσης ομάδων',
+        }),
     )
 
     renderWithRouter()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /Αποτυχία φόρτωσης ομάδων/i,
+        'Προέκυψε πρόβλημα στον διακομιστή. Δοκίμασε ξανά σε λίγο.',
     )
   })
 
@@ -91,11 +92,11 @@ describe('MyTeamsPage', () => {
 
     fireEvent.change(input, { target: { value: 'AB' } })
     fireEvent.click(
-      screen.getByRole('button', { name: /Δημιουργία ομάδας/i }),
+        screen.getByRole('button', { name: /Δημιουργία ομάδας/i }),
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /3 έως 50 χαρακτήρες/i,
+        /3 έως 50 χαρακτήρες/i,
     )
     expect(teamsApi.createTeam).not.toHaveBeenCalled()
   })
@@ -110,11 +111,11 @@ describe('MyTeamsPage', () => {
 
     fireEvent.change(input, { target: { value: tooLongName } })
     fireEvent.click(
-      screen.getByRole('button', { name: /Δημιουργία ομάδας/i }),
+        screen.getByRole('button', { name: /Δημιουργία ομάδας/i }),
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /3 έως 50 χαρακτήρες/i,
+        /3 έως 50 χαρακτήρες/i,
     )
     expect(teamsApi.createTeam).not.toHaveBeenCalled()
   })
@@ -128,11 +129,11 @@ describe('MyTeamsPage', () => {
 
     fireEvent.change(input, { target: { value: '  ab  ' } })
     fireEvent.click(
-      screen.getByRole('button', { name: /Δημιουργία ομάδας/i }),
+        screen.getByRole('button', { name: /Δημιουργία ομάδας/i }),
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /3 έως 50 χαρακτήρες/i,
+        /3 έως 50 χαρακτήρες/i,
     )
     expect(teamsApi.createTeam).not.toHaveBeenCalled()
   })
@@ -141,13 +142,13 @@ describe('MyTeamsPage', () => {
     vi.mocked(teamsApi.getMyTeams).mockResolvedValue([])
 
     vi.mocked(teamsApi.createTeam).mockRejectedValue(
-      new ApiError(400, {
-        code: 'VALIDATION_ERROR',
-        message: 'Σφάλμα εγκυρότητας',
-        fieldErrors: {
-          name: 'Team name must be between 3 and 50 characters',
-        },
-      }),
+        new ApiError(400, {
+          code: 'VALIDATION_ERROR',
+          message: 'Σφάλμα εγκυρότητας',
+          fieldErrors: {
+            name: 'Team name must be between 3 and 50 characters',
+          },
+        }),
     )
 
     renderWithRouter()
@@ -158,11 +159,11 @@ describe('MyTeamsPage', () => {
       target: { value: 'Escape Room Team' },
     })
     fireEvent.click(
-      screen.getByRole('button', { name: /Δημιουργία ομάδας/i }),
+        screen.getByRole('button', { name: /Δημιουργία ομάδας/i }),
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Team name must be between 3 and 50 characters',
+        'Team name must be between 3 and 50 characters',
     )
   })
 
@@ -170,10 +171,10 @@ describe('MyTeamsPage', () => {
     vi.mocked(teamsApi.getMyTeams).mockResolvedValue([])
 
     vi.mocked(teamsApi.createTeam).mockRejectedValue(
-      new ApiError(500, {
-        code: 'INTERNAL_SERVER_ERROR',
-        message: 'Παρουσιάστηκε σφάλμα διακομιστή κατά τη δημιουργία ομάδας',
-      }),
+        new ApiError(500, {
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'Παρουσιάστηκε σφάλμα διακομιστή κατά τη δημιουργία ομάδας',
+        }),
     )
 
     renderWithRouter()
@@ -184,11 +185,11 @@ describe('MyTeamsPage', () => {
       target: { value: 'Escape Room Team' },
     })
     fireEvent.click(
-      screen.getByRole('button', { name: /Δημιουργία ομάδας/i }),
+        screen.getByRole('button', { name: /Δημιουργία ομάδας/i }),
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Παρουσιάστηκε σφάλμα διακομιστή κατά τη δημιουργία ομάδας',
+        'Προέκυψε πρόβλημα στον διακομιστή. Δοκίμασε ξανά σε λίγο.',
     )
   })
 
@@ -219,12 +220,12 @@ describe('MyTeamsPage', () => {
       target: { value: 'Room 42 Escape' },
     })
     fireEvent.click(
-      screen.getByRole('button', { name: /Δημιουργία ομάδας/i }),
+        screen.getByRole('button', { name: /Δημιουργία ομάδας/i }),
     )
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: 'Room 42 Escape' }),
+          screen.getByRole('heading', { name: 'Room 42 Escape' }),
       ).toBeInTheDocument()
     })
 

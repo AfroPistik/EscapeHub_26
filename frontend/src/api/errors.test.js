@@ -1,0 +1,30 @@
+import { test, expect } from 'vitest'
+import { friendlyMessage } from './errors'
+
+test('γνωστός κωδικός δίνει ελληνικό μήνυμα', () => {
+    expect(friendlyMessage(401, { code: 'INVALID_CREDENTIALS', message: 'Bad credentials' }))
+        .toBe('Λάθος email ή κωδικός.')
+})
+
+test('σφάλμα δικτύου (status 0)', () => {
+    expect(friendlyMessage(0, null)).toContain('διακομιστή')
+})
+
+test('429, 502 και 503 δίνουν φιλικό μήνυμα και όχι σφάλμα server', () => {
+    for (const status of [429, 502, 503]) {
+        expect(friendlyMessage(status, { code: 'ANY', message: 'Internal error' })).not.toBe('Internal error')
+    }
+})
+
+test('μήνυμα της εφαρμογής διατηρείται όταν ο κωδικός δεν είναι γνωστός', () => {
+    expect(friendlyMessage(400, { code: 'INVALID_INVITE_CODE', message: 'Ο κωδικός πρόσκλησης είναι άκυρος.' }))
+        .toBe('Ο κωδικός πρόσκλησης είναι άκυρος.')
+})
+
+test('κάθε άλλο σφάλμα server δίνει γενικό μήνυμα', () => {
+    expect(friendlyMessage(500, { message: 'NullPointerException' })).toContain('διακομιστή')
+})
+
+test('χωρίς μήνυμα δίνει προεπιλογή', () => {
+    expect(friendlyMessage(404, null)).toBe('Δεν βρέθηκε αυτό που ζήτησες.')
+})
