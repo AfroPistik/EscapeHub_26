@@ -1,78 +1,51 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-
-import apiClient from "./apiClient";
 import JournalAddForm from "./JournalAddForm";
 import SharedJournal from "./SharedJournal";
+import { getSessionEvidence } from "../api/journalApi";
 
 function JournalPage() {
   const { sessionId } = useParams();
 
   const [evidenceList, setEvidenceList] = useState([]);
-  const [entriesList, setEntriesList] = useState([]);
   const [loadingEvidence, setLoadingEvidence] = useState(true);
   const [evidenceError, setEvidenceError] = useState(null);
+  const [existingEvidenceIds, setExistingEvidenceIds] = useState([]);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   useEffect(() => {
-    if (!sessionId) return;
+    if (!sessionId) return undefined;
 
-    const controller = new AbortController();
+    let active = true;
+    setLoadingEvidence(true);
+    setEvidenceError(null);
 
-    async function loadEvidence() {
-      setLoadingEvidence(true);
-      setEvidenceError(null);
+    getSessionEvidence(sessionId)
+      .then((data) => {
+        if (active) setEvidenceList(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (active) setEvidenceError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoadingEvidence(false);
+      });
 
-      try {
-        const data = await apiClient(`/api/sessions/${sessionId}/evidence`, {
-          signal: controller.signal,
-        });
-
-        setEvidenceList(Array.isArray(data) ? data : []);
-      } catch (err) {
-        if (err.name !== "AbortError") {
-          setEvidenceError(
-            err.message || "Σφάλμα κατά τη φόρτωση των στοιχείων."
-          );
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoadingEvidence(false);
-        }
-      }
-    }
-
-    loadEvidence();
-
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, [sessionId]);
 
-  const loadEntries = useCallback(
-    async (signal) => {
-      if (!sessionId) return;
-
-      try {
-        const data = await apiClient(`/api/sessions/${sessionId}/journal`, {
-          signal,
-        });
-        setEntriesList(Array.isArray(data) ? data : []);
-      } catch (err) {
-        if (err.name !== "AbortError") {
-          console.error("Αποτυχία φόρτωσης καταχωρήσεων ημερολογίου:", err);
-        }
-      }
-    },
-    [sessionId]
-  );
-
-  useEffect(() => {
-    if (!sessionId) return;
-
-    const controller = new AbortController();
-    loadEntries(controller.signal);
-
-    return () => controller.abort();
-  }, [sessionId, refreshTrigger, loadEntries]);
+  // Το SharedJournal μας δίνει τις τρέχουσες καταχωρήσεις· από εκεί
+  // βγάζουμε ποια στοιχεία υπάρχουν ήδη, για να μην προσθέτονται διπλά.
+  const handleEntriesChange = useCallback((entries) => {
+    const next = entries.map((entry) => String(entry.evidenceId));
+    setExistingEvidenceIds((prev) =>
+      prev.length === next.length && prev.every((id, i) => id === next[i])
+        ? prev
+        : next
+    );
+  }, []);
 
   const handleEntryAdded = () => {
     setRefreshTrigger((prev) => prev + 1);
@@ -81,13 +54,6 @@ function JournalPage() {
   if (!sessionId) {
     return <div>Δεν ορίστηκε αναγνωριστικό συνεδρίας (sessionId).</div>;
   }
-
-  // Προσαρμόστε το φίλτρο εάν τα στοιχεία έχουν πεδίο όπως `revealed` ή `isRevealed`
-  const revealedEvidenceIds = evidenceList
-    .filter((item) => item.revealed !== false && item.isRevealed !== false)
-    .map((item) => item.id ?? item.evidenceId);
-
-  const existingEntryIds = entriesList.map((entry) => entry.id ?? entry.entryId);
 
   return (
     <div>
@@ -99,13 +65,16 @@ function JournalPage() {
         <JournalAddForm
           sessionId={sessionId}
           evidenceList={evidenceList}
-          revealedEvidenceIds={revealedEvidenceIds}
-          existingEntryIds={existingEntryIds}
+          existingEvidenceIds={existingEvidenceIds}
           onEntryAdded={handleEntryAdded}
         />
       )}
 
-      <SharedJournal sessionId={sessionId} entries={entriesList} />
+      <SharedJournal
+        sessionId={sessionId}
+        refreshTrigger={refreshTrigger}
+        onEntriesChange={handleEntriesChange}
+      />
     </div>
   );
 }
