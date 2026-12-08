@@ -168,6 +168,15 @@ components:
           type: string
         description:
           type: string
+        difficulty:
+          type: string
+          enum:
+            - EASY
+            - MEDIUM
+            - HARD
+        estimatedMinutes:
+          type: integer
+          example: 60
 
     ErrorResponse:
       type: object
