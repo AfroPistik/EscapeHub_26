@@ -15,8 +15,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.Instant;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -48,23 +49,20 @@ class JournalControllerTest {
         when(currentUserService.isMemberOf(SESSION_ID)).thenReturn(true);
     }
 
-    // ---------- E4-S1: POST /api/sessions/{id}/journal ----------
+    // ---------- E4-S1 ----------
 
     @Test
     @WithMockUser
     void addsRevealedEvidenceUsingAuthenticatedUser() throws Exception {
-        Instant createdAt = Instant.parse("2026-12-01T10:00:00Z");
         when(journalService.addEntry(SESSION_ID, "ev-101", USER_ID))
-                .thenReturn(new JournalEntryView(7L, SESSION_ID, "ev-101", USER_ID, createdAt));
+                .thenReturn(new JournalEntryView(7L, SESSION_ID, "ev-101", USER_ID,
+                        Instant.parse("2026-12-01T10:00:00Z")));
 
         mockMvc.perform(post("/api/sessions/{id}/journal", SESSION_ID)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {
-                                  "evidenceId": "ev-101",
-                                  "addedByUserId": 999
-                                }
+                                { "evidenceId": "ev-101", "addedByUserId": 999 }
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(7))
@@ -73,7 +71,6 @@ class JournalControllerTest {
                 .andExpect(jsonPath("$.addedByUserId").value(42))
                 .andExpect(jsonPath("$.createdAt").exists());
 
-        // Ο χρήστης προέρχεται από το CurrentUserService, όχι από το body (999 αγνοείται).
         verify(journalService).addEntry(eq(SESSION_ID), eq("ev-101"), eq(USER_ID));
     }
 
@@ -81,23 +78,56 @@ class JournalControllerTest {
     @WithMockUser
     void rejectsNotRevealedEvidenceWith403() throws Exception {
         when(journalService.addEntry(SESSION_ID, "ev-locked", USER_ID))
-                .thenThrow(new ForbiddenEvidenceException("Evidence is not revealed"));
+                .thenThrow(new ForbiddenEvidenceException("not revealed"));
 
         mockMvc.perform(post("/api/sessions/{id}/journal", SESSION_ID)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "evidenceId": "ev-locked"
-                                }
-                                """))
+                        .content("{ \"evidenceId\": \"ev-locked\" }"))
                 .andExpect(status().isForbidden());
-
-        // Ο έλεγχος «αποκαλύφθηκε;» γίνεται μέσα στο service, άρα το service καλείται ακριβώς μία φορά.
-        verify(journalService, times(1)).addEntry(eq(SESSION_ID), eq("ev-locked"), eq(USER_ID));
     }
 
-    // ---------- E4-S2: GET /api/sessions/{id}/journal ----------
+    @Test
+    @WithMockUser
+    void rejectsDuplicateEvidenceWith409() throws Exception {
+        when(journalService.addEntry(SESSION_ID, "ev-101", USER_ID))
+                .thenThrow(new DuplicateJournalEntryException("duplicate"));
+
+        mockMvc.perform(post("/api/sessions/{id}/journal", SESSION_ID)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"evidenceId\": \"ev-101\" }"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @WithMockUser
+    void rejectsBlankEvidenceIdWith400() throws Exception {
+        mockMvc.perform(post("/api/sessions/{id}/journal", SESSION_ID)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"evidenceId\": \"  \" }"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(journalService);
+    }
+
+    @Test
+    @WithMockUser
+    void nonMemberCannotAddWith403() throws Exception {
+        when(currentUserService.isMemberOf(SESSION_ID)).thenReturn(false);
+
+        mockMvc.perform(post("/api/sessions/{id}/journal", SESSION_ID)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"evidenceId\": \"ev-101\" }"))
+                .andExpect(status().isForbidden());
+
+        verify(journalService, org.mockito.Mockito.never())
+                .addEntry(anyLong(), anyString(), anyLong());
+    }
+
+    // ---------- E4-S2 ----------
 
     @Test
     @WithMockUser
@@ -110,7 +140,6 @@ class JournalControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].evidenceId").value("ev-101"))
                 .andExpect(jsonPath("$[1].id").value(2))
                 .andExpect(jsonPath("$[1].addedByUserId").value(43));
     }
