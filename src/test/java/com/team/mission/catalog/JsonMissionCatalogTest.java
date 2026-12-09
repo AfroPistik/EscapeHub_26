@@ -20,9 +20,16 @@ class JsonMissionCatalogTest {
     @Test
     void readsAllMissionsSortedById() {
         assertEquals(List.of(
-                        new MissionSummary("alpha", "Alpha", "Πρώτη αποστολή"),
-                        new MissionSummary("beta", "Beta", "Δεύτερη αποστολή")),
+                        new MissionSummary("alpha", "Alpha", "Πρώτη αποστολή", MissionDifficulty.EASY, 30),
+                        new MissionSummary("beta", "Beta", "Δεύτερη αποστολή", MissionDifficulty.HARD, 90)),
                 catalogFrom("valid").findAll());
+    }
+
+    @Test
+    void readsDifficultyAndEstimatedMinutes() {
+        MissionSummary beta = catalogFrom("valid").findById("beta").orElseThrow();
+        assertEquals(MissionDifficulty.HARD, beta.difficulty());
+        assertEquals(90, beta.estimatedMinutes());
     }
 
     @Test
@@ -63,5 +70,12 @@ class JsonMissionCatalogTest {
     @Test
     void realMissionsFolderContainsVillaDiodati() {
         assertTrue(new JsonMissionCatalog(objectMapper).exists("villa-diodati"));
+    }
+
+    @Test
+    void villaDiodatiHasDifficultyAndEstimatedMinutes() {
+        MissionSummary villa = new JsonMissionCatalog(objectMapper).findById("villa-diodati").orElseThrow();
+        assertNotNull(villa.difficulty());
+        assertNotNull(villa.estimatedMinutes());
     }
 }
