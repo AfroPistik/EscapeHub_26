@@ -1,5 +1,7 @@
 {
   "id": "beta",
   "title": "Beta",
-  "description": "Δεύτερη αποστολή"
+  "description": "Δεύτερη αποστολή",
+  "difficulty": "HARD",
+  "estimatedMinutes": 90
 }
