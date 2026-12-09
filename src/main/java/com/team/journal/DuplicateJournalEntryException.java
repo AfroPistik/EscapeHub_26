@@ -1,12 +1,11 @@
 package com.team.journal;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.server.ResponseStatusException;
 
-/** Προαιρετικό: το στοιχείο υπάρχει ήδη στο ημερολόγιο. */
-@ResponseStatus(HttpStatus.CONFLICT)
-public class DuplicateJournalEntryException extends RuntimeException {
+/** Το στοιχείο υπάρχει ήδη στο ημερολόγιο της session → 409. */
+public class DuplicateJournalEntryException extends ResponseStatusException {
     public DuplicateJournalEntryException(String message) {
-        super(message);
+        super(HttpStatus.CONFLICT, message);
     }
 }
