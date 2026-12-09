@@ -229,4 +229,33 @@ class OpenLibraryExternalSourceTest {
                 ExternalSourceException.class, () -> source.lookup(frankenstein()));
         assertEquals(ExternalSourceException.Kind.TIMEOUT, ex.kind());
     }
+
+    @Test
+    void mapsNonObjectDocsEntryToInvalidResponse() {
+        stubJson(200, "{\"docs\":[\"not an object\"]}");
+
+        ExternalSourceException ex = assertThrows(
+                ExternalSourceException.class, () -> source.lookup(frankenstein()));
+        assertEquals(ExternalSourceException.Kind.INVALID_RESPONSE, ex.kind());
+    }
+
+    @Test
+    void usesWorkIdAsLabelWhenTitleIsMissing() {
+        stubJson(200, "{\"docs\":[{\"key\":\"/works/OL4W\"}]}");
+
+        ExternalEntity entity = source.lookup(frankenstein()).first().orElseThrow();
+
+        assertEquals("OL4W", entity.id());
+        assertEquals("OL4W", entity.label());
+    }
+
+    @Test
+    void encodesGreekAndAmpersandInTitle() {
+        stubJson(200, EMPTY_DOCS);
+
+        source.lookup(new ExternalQuery(ExternalQueryType.BOOK, "Φάουστ&Γκαίτε"));
+
+        verify(getRequestedFor(urlPathEqualTo("/search.json"))
+                .withQueryParam("title", equalTo("Φάουστ&Γκαίτε")));
+    }
 }

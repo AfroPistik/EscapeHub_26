@@ -28,7 +28,7 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Client του Open Library (E5-S3). Αναζητά βιβλία ανά τίτλο μέσω του search.json.
  *
- * <p>Κάθε εύρημα γίνεται {@link ExternalEntity} με id το work id (π.χ. OL45804W), label τον τίτλο
+ * <p>Κάθε εύρημα γίνεται {@link ExternalEntity} με id το work id (π.χ. OL450063W), label τον τίτλο
  * και ιδιότητες {@code author} (όλοι οι συγγραφείς) και {@code firstPublishYear}.
  */
 public final class OpenLibraryExternalSource implements ExternalSource {
