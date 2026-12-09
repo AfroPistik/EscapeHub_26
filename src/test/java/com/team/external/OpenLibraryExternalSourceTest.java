@@ -258,4 +258,29 @@ class OpenLibraryExternalSourceTest {
         verify(getRequestedFor(urlPathEqualTo("/search.json"))
                 .withQueryParam("title", equalTo("Φάουστ&Γκαίτε")));
     }
+
+    @Test
+    void mapsNonObjectRootToInvalidResponse() {
+        stubJson(200, "[1,2,3]");
+
+        ExternalSourceException ex = assertThrows(
+                ExternalSourceException.class, () -> source.lookup(frankenstein()));
+
+        assertEquals(ExternalSourceException.Kind.INVALID_RESPONSE, ex.kind());
+    }
+
+    @Test
+    void ignoresFirstPublishYearThatIsNotANumber() {
+        stubJson(200, """
+                {"docs":[{"key":"/works/OL5W","title":"Frankenstein",
+                  "author_name":["Mary Shelley"],"first_publish_year":"1818"}]}
+                """);
+
+        ExternalEntity entity = source.lookup(frankenstein()).first().orElseThrow();
+
+        assertEquals(List.of("Mary Shelley"), entity.values("author"));
+        assertTrue(entity.values("firstPublishYear").isEmpty());
+    }
+
+
 }
