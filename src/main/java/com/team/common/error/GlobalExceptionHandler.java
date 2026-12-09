@@ -1,6 +1,6 @@
-
 package com.team.common.error;
 
+import com.team.external.ExternalSourceException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -38,6 +38,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ValidationException.class)
     public ResponseEntity<ErrorResponse> handleValidation(ValidationException e) {
         return build(HttpStatus.BAD_REQUEST, e);
+    }
+
+    @ExceptionHandler(ExternalSourceException.class)
+    public ResponseEntity<ErrorResponse> handleExternalSource(ExternalSourceException e) {
+        log.warn("External source error [{}]: {}", e.kind(), e.getMessage());
+        return switch (e.kind()) {
+            case TIMEOUT, RATE_LIMITED -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(ErrorResponse.of(ErrorCode.EXTERNAL_SERVICE_UNAVAILABLE, "External service temporarily unavailable"));
+            case UPSTREAM_ERROR, INVALID_RESPONSE -> ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body(ErrorResponse.of(ErrorCode.EXTERNAL_BAD_GATEWAY, "Invalid response from external source"));
+            case UNKNOWN_SOURCE -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ErrorResponse.of(ErrorCode.INTERNAL_SERVER_ERROR, "External source configuration error"));
+        };
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
