@@ -3,7 +3,12 @@ package com.team.mission.session;
 import com.team.common.error.ConflictException;
 import com.team.common.error.ForbiddenException;
 import com.team.common.error.NotFoundException;
+import com.team.mission.api.MissionDefinitionProvider;
+import com.team.mission.api.MissionEngine;
+import com.team.mission.api.MissionState;
 import com.team.mission.catalog.MissionCatalog;
+import com.team.mission.model.MissionDefinition;
+import com.team.mission.model.Status;
 import com.team.team.TeamMember;
 import com.team.team.TeamMemberRepository;
 import com.team.team.TeamRepository;
@@ -18,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -52,6 +58,12 @@ class MissionSessionServiceTest {
     @Mock
     private CurrentUserService currentUserService;
 
+    @Mock
+    private MissionDefinitionProvider definitionProvider;
+
+    @Mock
+    private MissionEngine engine;
+
     private MissionSessionService service;
 
     @BeforeEach
@@ -61,7 +73,9 @@ class MissionSessionServiceTest {
                 teamRepository,
                 teamMemberRepository,
                 missionSessionRepository,
-                currentUserService
+                currentUserService,
+                definitionProvider,
+                engine
         );
     }
 
@@ -171,5 +185,25 @@ class MissionSessionServiceTest {
                 .thenThrow(new DataIntegrityViolationException("uq_mission_sessions_one_active"));
 
         assertThrows(ConflictException.class, () -> service.start(MISSION, TEAM_ID));
+    }
+
+    @Test
+    void start_whenMissionDefinitionExists_savesItsInitialState() {
+        givenMissionAndTeamExistAndUserHasRole(TeamRole.OWNER);
+        MissionDefinition definition = new MissionDefinition(MISSION, "Villa Diodati", "test",
+                Set.of(), Set.of(), Set.of(), Set.of(), Set.of("stage-letter"), Set.of());
+        MissionState initial = new MissionState(Set.of(), Set.of("stage-letter"), Set.of(), Status.ACTIVE);
+        when(missionSessionRepository.findByTeamIdAndMissionIdAndStatus(
+                TEAM_ID, MISSION, MissionSessionStatus.ACTIVE)).thenReturn(Optional.empty());
+        when(definitionProvider.findById(MISSION)).thenReturn(Optional.of(definition));
+        when(engine.initialState(definition)).thenReturn(initial);
+        when(missionSessionRepository.saveAndFlush(any(MissionSession.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.start(MISSION, TEAM_ID);
+
+        ArgumentCaptor<MissionSession> captor = ArgumentCaptor.forClass(MissionSession.class);
+        verify(missionSessionRepository).saveAndFlush(captor.capture());
+        assertEquals(initial, captor.getValue().toState());
     }
 }
