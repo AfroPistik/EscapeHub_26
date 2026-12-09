@@ -1,6 +1,7 @@
-
 package com.team.common.error;
 
+import com.team.external.ExternalSourceException;
+import com.team.external.RateLimitedExternalSource;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -38,6 +39,22 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ValidationException.class)
     public ResponseEntity<ErrorResponse> handleValidation(ValidationException e) {
         return build(HttpStatus.BAD_REQUEST, e);
+    }
+
+    @ExceptionHandler(ExternalSourceException.class)
+    public ResponseEntity<ErrorResponse> handleExternalSource(ExternalSourceException e) {
+        log.warn("External source failure: kind={}", e.kind(), e);
+        return switch (e.kind()) {
+            case RATE_LIMITED -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(ErrorResponse.of(
+                            ErrorCode.RATE_LIMIT_EXCEEDED,
+                            RateLimitedExternalSource.FRIENDLY_RATE_LIMIT_MESSAGE));
+            case TIMEOUT, UPSTREAM_ERROR, INVALID_RESPONSE, UNKNOWN_SOURCE ->
+                    ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                            .body(ErrorResponse.of(
+                                    ErrorCode.EXTERNAL_SERVICE_UNAVAILABLE,
+                                    "Η εξωτερική υπηρεσία δεν είναι διαθέσιμη αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο."));
+        };
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

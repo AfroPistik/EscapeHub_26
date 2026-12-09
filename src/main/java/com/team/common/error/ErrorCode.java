@@ -15,7 +15,9 @@ public enum ErrorCode {
     EMAIL_TAKEN,
     USERNAME_TAKEN,
     INVALID_CREDENTIALS,
-
+    // external sources & rate limiting
+    RATE_LIMIT_EXCEEDED,
+    EXTERNAL_SERVICE_UNAVAILABLE,
     // teams
     TEAM_NOT_FOUND,
     USER_NOT_FOUND,
