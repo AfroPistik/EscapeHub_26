@@ -12,30 +12,28 @@ import java.util.Objects;
 @Component
 public class RevealedEvidenceFilter {
 
-    public List<Evidence> getRevealedEvidences(MissionDefinition definition, MissionState state) {
-        return filterRevealed(definition, state);
-    }
-
     public static List<Evidence> filterRevealed(MissionDefinition definition, MissionState state) {
         Objects.requireNonNull(definition, "Mission definition must not be null");
         Objects.requireNonNull(state, "Mission state must not be null");
 
         return definition.evidences().stream()
                 .filter(evidence -> state.revealedEvidenceIds().contains(evidence.id()))
-                .filter(evidence -> areRevealConditionsMet(definition, state, evidence.id()))
+                .filter(evidence -> isRevealConditionMet(definition, state, evidence.id()))
                 .toList();
     }
 
-    private static boolean areRevealConditionsMet(
+    public static boolean isRevealConditionMet(
             MissionDefinition definition,
             MissionState state,
             String evidenceId
     ) {
-        return definition.rules().stream()
+        List<RevealWhen> matchingRules = definition.rules().stream()
                 .filter(RevealWhen.class::isInstance)
                 .map(RevealWhen.class::cast)
                 .filter(rule -> rule.targetEvidenceId().equals(evidenceId))
-                .allMatch(rule -> state.solvedPuzzleIds().contains(rule.conditionPuzzleId()));
+                .toList();
+
+        return matchingRules.isEmpty() || matchingRules.stream()
+                .anyMatch(rule -> state.solvedPuzzleIds().contains(rule.conditionPuzzleId()));
     }
 }
-
