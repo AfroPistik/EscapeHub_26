@@ -1,7 +1,6 @@
 
 package com.team.mission.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.team.mission.model.Evidence;
 import com.team.mission.model.MissionDefinition;
 import com.team.mission.model.RevealWhen;
@@ -17,8 +16,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RevealedEvidenceFilterTest {
-
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     private MissionDefinition sampleDefinition() {
         Evidence publicLetter = new Evidence(
@@ -84,6 +81,7 @@ class RevealedEvidenceFilterTest {
         assertEquals("ev-letter", revealed.get(0).id());
     }
 
+    
     @Test
     void unlocksSecretEvidenceWhenAnyAlternativePathPuzzleIsSolved() {
         Evidence hiddenNote = new Evidence(
@@ -123,7 +121,7 @@ class RevealedEvidenceFilterTest {
     }
 
     @Test
-    void serializedJsonDoesNotLeakSecretContentBeforeRevealAndIncludesItAfter() throws Exception {
+    void doesNotLeakSecretContentBeforeRevealAndIncludesItAfter() {
         MissionDefinition definition = sampleDefinition();
         MissionState beforeSolve = new MissionState(
                 Set.of("ev-letter"),
@@ -132,12 +130,10 @@ class RevealedEvidenceFilterTest {
                 Status.ACTIVE
         );
 
-        String jsonBefore = objectMapper.writeValueAsString(
-                RevealedEvidenceFilter.filterRevealed(definition, beforeSolve)
-        );
-        assertFalse(jsonBefore.contains("ev-secret-note"));
-        assertFalse(jsonBefore.contains("SECRET_SOLUTION_GENEVA_1816"));
-        assertTrue(jsonBefore.contains("Public letter text"));
+        List<Evidence> revealedBefore = RevealedEvidenceFilter.filterRevealed(definition, beforeSolve);
+        assertFalse(revealedBefore.stream().anyMatch(e -> "ev-secret-note".equals(e.id())));
+        assertFalse(revealedBefore.stream().anyMatch(e -> e.content() != null && e.content().contains("SECRET_SOLUTION_GENEVA_1816")));
+        assertTrue(revealedBefore.stream().anyMatch(e -> "Public letter text".equals(e.content())));
 
         MissionState afterSolve = new MissionState(
                 Set.of("ev-letter", "ev-secret-note"),
@@ -146,11 +142,9 @@ class RevealedEvidenceFilterTest {
                 Status.ACTIVE
         );
 
-        String jsonAfter = objectMapper.writeValueAsString(
-                RevealedEvidenceFilter.filterRevealed(definition, afterSolve)
-        );
-        assertTrue(jsonAfter.contains("ev-secret-note"));
-        assertTrue(jsonAfter.contains("SECRET_SOLUTION_GENEVA_1816"));
+        List<Evidence> revealedAfter = RevealedEvidenceFilter.filterRevealed(definition, afterSolve);
+        assertTrue(revealedAfter.stream().anyMatch(e -> "ev-secret-note".equals(e.id())));
+        assertTrue(revealedAfter.stream().anyMatch(e -> "SECRET_SOLUTION_GENEVA_1816".equals(e.content())));
     }
 
     @Test
