@@ -1,34 +1,28 @@
-import { isPuzzleResult } from './PuzzleResult.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PuzzleType, assertPuzzleType, evaluateSafely } from './PuzzleType.js';
 
-/**
- * Κοινό "interface" για όλους τους τύπους γρίφων.
- *
- * evaluate(puzzleConfig, answer, context) => 'SOLVED' | 'WRONG' | 'PENDING'
- *   - puzzleConfig: οι ρυθμίσεις του συγκεκριμένου γρίφου (ανά τύπο)
- *   - answer:       η απάντηση του παίκτη
- *   - context:      πρόσθετο περιβάλλον (π.χ. χρήστης, ώρα, υπηρεσίες)
- *   - PENDING: δεν υπάρχει ακόμα απάντηση ή το αποτέλεσμα δεν έχει κριθεί
- *     (π.χ. αναμονή εξωτερικής υπηρεσίας). Η evaluate μπορεί να είναι και async.
- */
-export class PuzzleType {
-  // eslint-disable-next-line no-unused-vars
-  evaluate(puzzleConfig, answer, context) {
-    throw new Error(`${this.constructor.name} must implement evaluate()`);
-  }
-}
+test('η evaluate της βάσης πετάει σφάλμα', () => {
+  assert.throws(() => new PuzzleType().evaluate(), /PuzzleType must implement evaluate/);
+});
 
-/** Ελέγχει ότι ένα αντικείμενο τηρεί το συμβόλαιο PuzzleType. */
-export function assertPuzzleType(candidate) {
-  if (!candidate || typeof candidate.evaluate !== 'function') {
-    throw new TypeError('Puzzle type must implement evaluate(puzzleConfig, answer, context)');
+test('η assertPuzzleType απορρίπτει μη έγκυρους υποψήφιους', () => {
+  class Incomplete extends PuzzleType {}
+  for (const candidate of [null, undefined, {}, new PuzzleType(), new Incomplete()]) {
+    assert.throws(() => assertPuzzleType(candidate), TypeError);
   }
-}
+});
 
-/** Εκτελεί την evaluate και επιβεβαιώνει ότι το αποτέλεσμα είναι έγκυρο. */
-export async function evaluateSafely(type, puzzleConfig, answer, context) {
-  const result = await type.evaluate(puzzleConfig, answer, context);
-  if (!isPuzzleResult(result)) {
-    throw new TypeError(`Invalid puzzle result: ${String(result)}`);
-  }
-  return result;
-}
+test('η assertPuzzleType δέχεται έγκυρη υλοποίηση', () => {
+  assert.doesNotThrow(() => assertPuzzleType({ evaluate: () => 'SOLVED' }));
+});
+
+test('η evaluateSafely επιστρέφει έγκυρο αποτέλεσμα (και async)', async () => {
+  const type = { evaluate: async () => 'PENDING' };
+  assert.equal(await evaluateSafely(type), 'PENDING');
+});
+
+test('η evaluateSafely απορρίπτει μη έγκυρο αποτέλεσμα', async () => {
+  const type = { evaluate: () => 'MAYBE' };
+  await assert.rejects(evaluateSafely(type), /Invalid puzzle result: MAYBE/);
+});
