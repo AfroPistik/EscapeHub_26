@@ -1,7 +1,7 @@
 package com.team.common.error;
 
 import com.team.external.ExternalSourceException;
-import com.team.external.RateLimitedExternalSource;
+import com.team.external.ExternalSourceMessages;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -43,17 +43,19 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ExternalSourceException.class)
     public ResponseEntity<ErrorResponse> handleExternalSource(ExternalSourceException e) {
+        String friendlyMessage = ExternalSourceMessages.friendlyMessage(e.kind());
+        if (e.kind() == ExternalSourceException.Kind.RATE_LIMITED) {
+            log.warn("External source rate limited: kind={}", e.kind());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(ErrorResponse.of(ErrorCode.RATE_LIMIT_EXCEEDED, friendlyMessage));
+        }
         log.warn("External source failure: kind={}", e.kind(), e);
         return switch (e.kind()) {
             case RATE_LIMITED -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(ErrorResponse.of(
-                            ErrorCode.RATE_LIMIT_EXCEEDED,
-                            RateLimitedExternalSource.FRIENDLY_RATE_LIMIT_MESSAGE));
+                    .body(ErrorResponse.of(ErrorCode.RATE_LIMIT_EXCEEDED, friendlyMessage));
             case TIMEOUT, UPSTREAM_ERROR, INVALID_RESPONSE, UNKNOWN_SOURCE ->
                     ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                            .body(ErrorResponse.of(
-                                    ErrorCode.EXTERNAL_SERVICE_UNAVAILABLE,
-                                    "Η εξωτερική υπηρεσία δεν είναι διαθέσιμη αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο."));
+                            .body(ErrorResponse.of(ErrorCode.EXTERNAL_SERVICE_UNAVAILABLE, friendlyMessage));
         };
     }
 

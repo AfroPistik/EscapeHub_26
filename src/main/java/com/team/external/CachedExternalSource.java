@@ -4,31 +4,39 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Ticker;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Αποθηκεύει σε Caffeine cache τα επιτυχημένα {@link ExternalResult} ανά {@link ExternalQuery}
- * ώστε οι επαναλαμβανόμενες αναζητήσεις να μη ξανακαλούν την υποκείμενη πηγή.
+ * Decorator που αποθηκεύει σε Caffeine cache τα αποτελέσματα ενός {@link ExternalSource}.
  */
-public final class CachedExternalSource implements ExternalSource {
+public class CachedExternalSource implements ExternalSource {
 
     private final ExternalSource delegate;
-    private final Cache<ExternalQuery, ExternalResult> cache;
+    private final Cache<CacheKey, ExternalResult> cache;
 
-    public CachedExternalSource(ExternalSource delegate, long maximumSize, Duration ttl) {
+    public CachedExternalSource(
+            ExternalSource delegate,
+            long maximumSize,
+            Duration ttl) {
         this(delegate, maximumSize, ttl, Ticker.systemTicker());
     }
 
-    public CachedExternalSource(ExternalSource delegate, long maximumSize, Duration ttl, Ticker ticker) {
-        this.delegate = Objects.requireNonNull(delegate, "delegate");
+    public CachedExternalSource(
+            ExternalSource delegate,
+            long maximumSize,
+            Duration ttl,
+            Ticker ticker) {
+        this.delegate = Objects.requireNonNull(delegate, "delegate must not be null");
+        Objects.requireNonNull(ttl, "ttl must not be null");
+        Objects.requireNonNull(ticker, "ticker must not be null");
+
         if (maximumSize <= 0) {
-            throw new IllegalArgumentException("maximumSize must be positive");
+            throw new IllegalArgumentException("maximumSize must be greater than 0");
         }
-        Objects.requireNonNull(ttl, "ttl");
         if (ttl.isZero() || ttl.isNegative()) {
             throw new IllegalArgumentException("ttl must be positive");
         }
-        Objects.requireNonNull(ticker, "ticker");
 
         this.cache = Caffeine.newBuilder()
                 .maximumSize(maximumSize)
@@ -44,16 +52,9 @@ public final class CachedExternalSource implements ExternalSource {
 
     @Override
     public ExternalResult lookup(ExternalQuery query) {
-        Objects.requireNonNull(query, "query");
-        ExternalResult existing = cache.getIfPresent(query);
-        if (existing != null) {
-            return existing;
-        }
-        ExternalResult fetched = delegate.lookup(query);
-        if (fetched != null) {
-            cache.put(query, fetched);
-        }
-        return fetched;
+        Objects.requireNonNull(query, "query must not be null");
+        CacheKey key = CacheKey.from(delegate.name(), query);
+        return cache.get(key, ignored -> delegate.lookup(query));
     }
 
     public long estimatedSize() {
@@ -62,5 +63,13 @@ public final class CachedExternalSource implements ExternalSource {
 
     public void invalidateAll() {
         cache.invalidateAll();
+    }
+
+    private record CacheKey(String sourceName, ExternalQueryType type, String normalizedTerm) {
+        static CacheKey from(String sourceName, ExternalQuery query) {
+            String normalizedSource = sourceName == null ? "" : sourceName.strip().toLowerCase(Locale.ROOT);
+            String normalizedTerm = query.term().strip().toLowerCase(Locale.ROOT);
+            return new CacheKey(normalizedSource, query.type(), normalizedTerm);
+        }
     }
 }
