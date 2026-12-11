@@ -1,12 +1,9 @@
 package com.team.external;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.reset;
-import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,6 +26,9 @@ import tools.jackson.databind.ObjectMapper;
 @WireMockTest
 class WikidataExternalSourceTest {
 
+    private static final String SPARQL_PATH = "/sparql";
+    private static final String SPARQL_JSON_TYPE = "application/sparql-results+json";
+    private static final String EMPTY_BINDINGS_JSON = "{\"results\":{\"bindings\":[]}}";
     private static final Instant FIXED_NOW = Instant.parse("2026-12-02T00:00:00Z");
 
     private WikidataExternalSource source;
@@ -37,7 +37,7 @@ class WikidataExternalSourceTest {
     void setUp(WireMockRuntimeInfo wmInfo) {
         reset();
         source = new WikidataExternalSource(
-                wmInfo.getHttpBaseUrl() + "/sparql",
+                wmInfo.getHttpBaseUrl() + SPARQL_PATH,
                 "EscapeHub/1.0 (https://github.com/AfroPistik/EscapeHub_26)",
                 Duration.ofMillis(1200),
                 new ObjectMapper(),
@@ -69,11 +69,7 @@ class WikidataExternalSourceTest {
                 }
                 """;
 
-        stubFor(get(urlPathEqualTo("/sparql"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/sparql-results+json")
-                        .withBody(json)));
+        WireMockExternalStubs.stubSuccessJson(SPARQL_PATH, SPARQL_JSON_TYPE, json);
 
         ExternalResult result = source.lookup(new ExternalQuery(ExternalQueryType.PERSON, "Mary Shelley"));
 
@@ -89,37 +85,29 @@ class WikidataExternalSourceTest {
         assertEquals(List.of("William Godwin", "Mary Wollstonecraft"), entity.values("parent"));
         assertEquals(List.of("Percy Bysshe Shelley"), entity.values("spouse"));
 
-        verify(getRequestedFor(urlPathEqualTo("/sparql"))
+        verify(getRequestedFor(urlPathEqualTo(SPARQL_PATH))
                 .withHeader("User-Agent", equalTo("EscapeHub/1.0 (https://github.com/AfroPistik/EscapeHub_26)"))
-                .withHeader("Accept", equalTo("application/sparql-results+json"))
+                .withHeader("Accept", equalTo(SPARQL_JSON_TYPE))
                 .withQueryParam("query", containing("Mary Shelley"))
                 .withQueryParam("query", containing("LIMIT 10")));
     }
 
     @Test
     void escapesSpecialCharactersInPersonName() {
-        stubFor(get(urlPathEqualTo("/sparql"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/sparql-results+json")
-                        .withBody("{\"results\":{\"bindings\":[]}}")));
+        WireMockExternalStubs.stubEmptyResult(SPARQL_PATH, SPARQL_JSON_TYPE, EMPTY_BINDINGS_JSON);
 
         ExternalResult result = source.lookup(
                 new ExternalQuery(ExternalQueryType.PERSON, "Test \"Quote\" \\ Slash")
         );
 
         assertTrue(result.isEmpty());
-        verify(getRequestedFor(urlPathEqualTo("/sparql"))
+        verify(getRequestedFor(urlPathEqualTo(SPARQL_PATH))
                 .withQueryParam("query", containing("Test \\\"Quote\\\" \\\\ Slash")));
     }
 
     @Test
     void lookupEmptyBindingsReturnsEmptyResultWithoutException() {
-        stubFor(get(urlPathEqualTo("/sparql"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/sparql-results+json")
-                        .withBody("{\"results\":{\"bindings\":[]}}")));
+        WireMockExternalStubs.stubEmptyResult(SPARQL_PATH, SPARQL_JSON_TYPE, EMPTY_BINDINGS_JSON);
 
         ExternalResult result = source.lookup(new ExternalQuery(ExternalQueryType.PERSON, "Unknown Person"));
 
@@ -137,8 +125,7 @@ class WikidataExternalSourceTest {
 
     @Test
     void mapsHttp429ToRateLimited() {
-        stubFor(get(urlPathEqualTo("/sparql"))
-                .willReturn(aResponse().withStatus(429).withBody("Too Many Requests")));
+        WireMockExternalStubs.stubRateLimited429(SPARQL_PATH);
 
         ExternalSourceException ex = assertThrows(
                 ExternalSourceException.class,
@@ -149,8 +136,7 @@ class WikidataExternalSourceTest {
 
     @Test
     void mapsHttp4xxToUpstreamError() {
-        stubFor(get(urlPathEqualTo("/sparql"))
-                .willReturn(aResponse().withStatus(400).withBody("Bad Request")));
+        WireMockExternalStubs.stubStatus(SPARQL_PATH, 400, "Bad Request");
 
         ExternalSourceException ex = assertThrows(
                 ExternalSourceException.class,
@@ -160,9 +146,8 @@ class WikidataExternalSourceTest {
     }
 
     @Test
-    void mapsHttp5xxToUpstreamError() {
-        stubFor(get(urlPathEqualTo("/sparql"))
-                .willReturn(aResponse().withStatus(503).withBody("Service Unavailable")));
+    void mapsHttp500ToUpstreamError() {
+        WireMockExternalStubs.stubInternalServerError500(SPARQL_PATH);
 
         ExternalSourceException ex = assertThrows(
                 ExternalSourceException.class,
@@ -173,8 +158,7 @@ class WikidataExternalSourceTest {
 
     @Test
     void mapsConnectionFaultToUpstreamError() {
-        stubFor(get(urlPathEqualTo("/sparql"))
-                .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
+        WireMockExternalStubs.stubFault(SPARQL_PATH, Fault.CONNECTION_RESET_BY_PEER);
 
         ExternalSourceException ex = assertThrows(
                 ExternalSourceException.class,
@@ -185,8 +169,7 @@ class WikidataExternalSourceTest {
 
     @Test
     void mapsInvalidJsonToInvalidResponse() {
-        stubFor(get(urlPathEqualTo("/sparql"))
-                .willReturn(aResponse().withStatus(200).withBody("{not valid json")));
+        WireMockExternalStubs.stubInvalidJson(SPARQL_PATH, SPARQL_JSON_TYPE);
 
         ExternalSourceException ex = assertThrows(
                 ExternalSourceException.class,
@@ -197,11 +180,7 @@ class WikidataExternalSourceTest {
 
     @Test
     void mapsJsonWithoutBindingsToInvalidResponse() {
-        stubFor(get(urlPathEqualTo("/sparql"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/sparql-results+json")
-                        .withBody("{}")));
+        WireMockExternalStubs.stubSuccessJson(SPARQL_PATH, SPARQL_JSON_TYPE, "{}");
 
         ExternalSourceException ex = assertThrows(
                 ExternalSourceException.class,
@@ -212,11 +191,7 @@ class WikidataExternalSourceTest {
 
     @Test
     void mapsBlankBodyToInvalidResponse() {
-        stubFor(get(urlPathEqualTo("/sparql"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/sparql-results+json")
-                        .withBody("   ")));
+        WireMockExternalStubs.stubSuccessJson(SPARQL_PATH, SPARQL_JSON_TYPE, "   ");
 
         ExternalSourceException ex = assertThrows(
                 ExternalSourceException.class,
@@ -227,11 +202,7 @@ class WikidataExternalSourceTest {
 
     @Test
     void mapsDelayedResponseToTimeout() {
-        stubFor(get(urlPathEqualTo("/sparql"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withFixedDelay(2200)
-                        .withBody("{\"results\":{\"bindings\":[]}}")));
+        WireMockExternalStubs.stubTimeoutDelay(SPARQL_PATH, 2200, EMPTY_BINDINGS_JSON);
 
         ExternalSourceException ex = assertThrows(
                 ExternalSourceException.class,
