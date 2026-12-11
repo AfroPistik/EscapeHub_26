@@ -91,7 +91,11 @@ class JournalServiceImplTest {
     @Test
     void addEntry_evidenceIdWithSpaces_isTrimmedBeforeCheckAndSave() {
         when(stateReader.stateOf(SESSION)).thenReturn(stateWithRevealed("letter-shelley"));
-        when(repository.saveAndFlush(any(JournalEntry.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(repository.saveAndFlush(any(JournalEntry.class))).thenAnswer(inv -> {
+            JournalEntry e = inv.getArgument(0);
+            ReflectionTestUtils.setField(e, "id", 42L);
+            return e;
+        });
 
         JournalEntryView view = service.addEntry(SESSION, "  letter-shelley ", USER);
 
