@@ -1,5 +1,5 @@
--- E4-S1: κοινό ημερολόγιο στοιχείων.
-CREATE TABLE journal_entries
+-- E4-S1: shared evidence journal.
+CREATE TABLE journal_entries (
                                  id          BIGSERIAL    PRIMARY KEY,
                                  session_id  BIGINT       NOT NULL,
                                  evidence_id VARCHAR(100) NOT NULL,
