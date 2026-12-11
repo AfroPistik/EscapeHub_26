@@ -2,8 +2,6 @@ package com.team.journal.internal;
 
 import com.team.journal.api.JournalEntryView;
 import com.team.journal.api.JournalService;
-// import ...CurrentUserService;       (το έχεις ήδη σωστό)
-// import ...SessionAccessService;     (Alt+Enter)
 import com.team.mission.session.SessionAccessService;
 import com.team.user.CurrentUserService;
 import jakarta.validation.Valid;

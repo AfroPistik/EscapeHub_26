@@ -17,17 +17,23 @@ public class MissionSessionStateReader implements SessionStateReader {
         this.repository = repository;
     }
 
-    @Transactional(readOnly = true)
     @Override
+    @Transactional(readOnly = true)
     public SessionSnapshot snapshotOf(long sessionId) {
-        MissionSession session = repository.findById(sessionId)
-                .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Session not found"));
+        MissionSession session = find(sessionId);
         return new SessionSnapshot(
                 session.getId(), session.getTeamId(), session.getMissionId(), session.toState());
     }
 
+    // Δεν καλεί το snapshotOf: το self-invocation θα προσπερνούσε το @Transactional proxy.
     @Override
+    @Transactional(readOnly = true)
     public MissionState stateOf(long sessionId) {
-        return null;
+        return find(sessionId).toState();
+    }
+
+    private MissionSession find(long sessionId) {
+        return repository.findById(sessionId)
+                .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Session not found"));
     }
 }

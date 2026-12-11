@@ -18,7 +18,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
-
+import com.team.common.error.ConflictException;
+import com.team.common.error.ErrorCode;
 import java.time.Instant;
 import java.util.List;
 
@@ -74,7 +75,6 @@ class JournalControllerTest {
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.evidenceId").value("letter-shelley"));
     }
-
     @Test
     void post_unrevealedEvidence_returns422() throws Exception {
         when(journalService.addEntry(7L, "secret-diary", 100L))
@@ -84,9 +84,28 @@ class JournalControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"evidenceId\":\"secret-diary\"}"))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.status").value(422));
+                .andExpect(jsonPath("$.code").value("EVIDENCE_NOT_REVEALED"));
+    }
+
+    @Test
+    void post_checksMemberAccessBeforeAdding() throws Exception {
+        mockMvc.perform(post("/api/sessions/7/journal")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"evidenceId\":\"letter-shelley\"}"));
 
         verify(sessionAccessService).requireMemberAccess(7L);
+    }
+
+    @Test
+    void post_duplicateEvidence_returns409() throws Exception {
+        when(journalService.addEntry(7L, "letter-shelley", 100L))
+                .thenThrow(new ConflictException(ErrorCode.EVIDENCE_ALREADY_IN_JOURNAL, "duplicate"));
+
+        mockMvc.perform(post("/api/sessions/7/journal")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"evidenceId\":\"letter-shelley\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EVIDENCE_ALREADY_IN_JOURNAL"));
     }
 
     @Test

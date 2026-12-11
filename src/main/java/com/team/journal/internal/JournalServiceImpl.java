@@ -1,10 +1,14 @@
 package com.team.journal.internal;
 
+import com.team.common.error.ConflictException;
+import com.team.common.error.ErrorCode;
 import com.team.journal.api.EvidenceNotRevealedException;
 import com.team.journal.api.JournalEntryView;
 import com.team.journal.api.JournalService;
 import com.team.mission.api.MissionState;
 import com.team.mission.api.SessionStateReader;
+import com.team.mission.model.Status;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,14 +33,35 @@ class JournalServiceImpl implements JournalService {
     @Override
     @Transactional
     public JournalEntryView addEntry(long sessionId, String evidenceId, long addedByUserId) {
-        // E4-S1 T3: μόνο στοιχείο που έχει αποκαλυφθεί μπαίνει στο ημερολόγιο.
+        String id = evidenceId == null ? null : evidenceId.trim();
+
         MissionState state = stateReader.stateOf(sessionId);
-        if (!state.revealedEvidenceIds().contains(evidenceId)) {
-            throw new EvidenceNotRevealedException(sessionId, evidenceId);
+
+        // Το ημερολόγιο γράφεται μόνο όσο η αποστολή είναι σε εξέλιξη.
+        if (state.status() != Status.ACTIVE) {
+            throw new ConflictException(ErrorCode.SESSION_NOT_ACTIVE,
+                    "Η αποστολή δεν είναι ενεργή· το ημερολόγιο δεν δέχεται νέες καταχωρήσεις");
         }
-        JournalEntry saved = repository.save(
-                new JournalEntry(sessionId, evidenceId, addedByUserId, clock.instant()));
-        return toView(saved);
+
+        // E4-S1 T3: μόνο στοιχείο που έχει αποκαλυφθεί μπαίνει στο ημερολόγιο.
+        if (id == null || !state.revealedEvidenceIds().contains(id)) {
+            throw new EvidenceNotRevealedException(sessionId, id);
+        }
+
+        // Το ίδιο στοιχείο μπαίνει μία φορά ανά session (409). Ο έλεγχος καλύπτει τον
+        // συνηθισμένο διπλό κλικ· το UNIQUE (session_id, evidence_id) της βάσης καλύπτει το race.
+        if (repository.existsBySessionIdAndEvidenceId(sessionId, id)) {
+            throw alreadyInJournal(id);
+        }
+
+        try {
+            JournalEntry saved = repository.saveAndFlush(
+                    new JournalEntry(sessionId, id, addedByUserId, clock.instant()));
+            return toView(saved);
+        } catch (DataIntegrityViolationException e) {
+            // Δύο μέλη πρόσθεσαν το ίδιο στοιχείο ταυτόχρονα και κέρδισε το άλλο.
+            throw alreadyInJournal(id);
+        }
     }
 
     @Override
@@ -45,6 +70,11 @@ class JournalServiceImpl implements JournalService {
         return repository.findBySessionIdOrderByCreatedAtAscIdAsc(sessionId).stream()
                 .map(JournalServiceImpl::toView)
                 .toList();
+    }
+
+    private static ConflictException alreadyInJournal(String evidenceId) {
+        return new ConflictException(ErrorCode.EVIDENCE_ALREADY_IN_JOURNAL,
+                "Το στοιχείο '" + evidenceId + "' υπάρχει ήδη στο ημερολόγιο");
     }
 
     private static JournalEntryView toView(JournalEntry e) {

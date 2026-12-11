@@ -6,6 +6,11 @@ import java.util.List;
 
 interface JournalEntryRepository extends JpaRepository<JournalEntry, Long> {
 
-    /** Ταξινόμηση κατά χρόνο προσθήκης· το id σπάει την ισοβαθμία ντετερμινιστικά. */
+    /**
+     * Ταξινόμηση κατά χρόνο προσθήκης· το id σπάει την ισοβαθμία ντετερμινιστικά.
+     * TODO: pagination όταν μεγαλώσουν τα ημερολόγια (προς το παρόν επιστρέφονται όλα).
+     */
     List<JournalEntry> findBySessionIdOrderByCreatedAtAscIdAsc(long sessionId);
+
+    boolean existsBySessionIdAndEvidenceId(long sessionId, String evidenceId);
 }

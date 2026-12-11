@@ -24,6 +24,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.team.common.error.ConflictException;
+import com.team.common.error.ErrorCode;
+import org.springframework.dao.DataIntegrityViolationException;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 @ExtendWith(MockitoExtension.class)
 class JournalServiceImplTest {
 
@@ -49,7 +54,7 @@ class JournalServiceImplTest {
     @Test
     void addEntry_revealedEvidence_isSavedAndReturned() {
         when(stateReader.stateOf(SESSION)).thenReturn(stateWithRevealed("letter-shelley"));
-        when(repository.save(any(JournalEntry.class))).thenAnswer(inv -> {
+        when(repository.saveAndFlush(any(JournalEntry.class))).thenAnswer(inv -> {
             JournalEntry e = inv.getArgument(0);
             ReflectionTestUtils.setField(e, "id", 42L);
             return e;
@@ -82,5 +87,50 @@ class JournalServiceImplTest {
                 .isInstanceOf(EvidenceNotRevealedException.class);
 
         verify(repository, never()).save(any());
+    }
+    @Test
+    void addEntry_evidenceIdWithSpaces_isTrimmedBeforeCheckAndSave() {
+        when(stateReader.stateOf(SESSION)).thenReturn(stateWithRevealed("letter-shelley"));
+        when(repository.saveAndFlush(any(JournalEntry.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        JournalEntryView view = service.addEntry(SESSION, "  letter-shelley ", USER);
+
+        assertThat(view.evidenceId()).isEqualTo("letter-shelley");
+    }
+
+    @Test
+    void addEntry_completedMission_isRejectedWithConflict() {
+        when(stateReader.stateOf(SESSION)).thenReturn(new MissionState(
+                Set.of("letter-shelley"), Set.of(), Set.of(), Status.COMPLETED));
+
+        assertThatThrownBy(() -> service.addEntry(SESSION, "letter-shelley", USER))
+                .isInstanceOfSatisfying(ConflictException.class,
+                        e -> assertThat(e.getCode()).isEqualTo(ErrorCode.SESSION_NOT_ACTIVE));
+
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void addEntry_alreadyInJournal_isRejectedWithConflict() {
+        when(stateReader.stateOf(SESSION)).thenReturn(stateWithRevealed("letter-shelley"));
+        when(repository.existsBySessionIdAndEvidenceId(SESSION, "letter-shelley")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.addEntry(SESSION, "letter-shelley", USER))
+                .isInstanceOfSatisfying(ConflictException.class,
+                        e -> assertThat(e.getCode()).isEqualTo(ErrorCode.EVIDENCE_ALREADY_IN_JOURNAL));
+
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void addEntry_concurrentDuplicate_uniqueViolationBecomesConflict() {
+        when(stateReader.stateOf(SESSION)).thenReturn(stateWithRevealed("letter-shelley"));
+        when(repository.existsBySessionIdAndEvidenceId(anyLong(), anyString())).thenReturn(false);
+        when(repository.saveAndFlush(any(JournalEntry.class)))
+                .thenThrow(new DataIntegrityViolationException("uq_journal_entries_session_evidence"));
+
+        assertThatThrownBy(() -> service.addEntry(SESSION, "letter-shelley", USER))
+                .isInstanceOfSatisfying(ConflictException.class,
+                        e -> assertThat(e.getCode()).isEqualTo(ErrorCode.EVIDENCE_ALREADY_IN_JOURNAL));
     }
 }
