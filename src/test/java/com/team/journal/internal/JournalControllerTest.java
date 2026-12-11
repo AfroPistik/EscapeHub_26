@@ -3,8 +3,6 @@ package com.team.journal.internal;
 import com.team.journal.api.EvidenceNotRevealedException;
 import com.team.journal.api.JournalEntryView;
 import com.team.journal.api.JournalService;
-// import ...CurrentUserService;
-// import ...SessionAccessService;
 import com.team.mission.session.SessionAccessService;
 import com.team.user.CurrentUserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -85,7 +83,10 @@ class JournalControllerTest {
         mockMvc.perform(post("/api/sessions/7/journal")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"evidenceId\":\"secret-diary\"}"))
-                .andExpect(status().isUnprocessableContent());
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.status").value(422));
+
+        verify(sessionAccessService).requireMemberAccess(7L);
     }
 
     @Test
@@ -139,7 +140,7 @@ class JournalControllerTest {
     @Test
     void get_unknownSession_returns404() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND))
-                .when(sessionAccessService).requireMemberAccess(99L);
+                .when(sessionAccessService).requireMemberAccess(Long.valueOf(99L));
 
         mockMvc.perform(get("/api/sessions/99/journal"))
                 .andExpect(status().isNotFound());

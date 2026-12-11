@@ -1,11 +1,4 @@
--- E4-S1: κοινό ημερολόγιο στοιχείων.
-CREATE TABLE journal_entries (
-                                 id          BIGSERIAL    PRIMARY KEY,
-                                 session_id  BIGINT       NOT NULL,
-                                 evidence_id VARCHAR(100) NOT NULL,
-                                 added_by    BIGINT       NOT NULL,
-                                 created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
-);
-
-CREATE INDEX idx_journal_entries_session
-    ON journal_entries (session_id, created_at, id);
+ALTER TABLE mission_sessions
+    ADD COLUMN revealed_evidence_ids TEXT[] NOT NULL DEFAULT '{}',
+    ADD COLUMN unlocked_stage_ids    TEXT[] NOT NULL DEFAULT '{}',
+    ADD COLUMN solved_puzzle_ids     TEXT[] NOT NULL DEFAULT '{}';
