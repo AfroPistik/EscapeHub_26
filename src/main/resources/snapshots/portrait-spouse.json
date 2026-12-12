@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "puzzleId": "portrait-spouse",
+  "acquisition": {
+    "method": "manual",
+    "url": "https://www.wikidata.org/wiki/Q47152",
+    "note": "Χειροκίνητη λήψη: γονείς (P22/P25, χωρίς διάκριση) και σύζυγος (P26) της Mary Shelley"
+  },
+  "source": "wikidata",
+  "query": {
+    "type": "PERSON",
+    "term": "Mary Shelley"
+  },
+  "retrievedAt": "TODO",
+  "entities": [
+    {
+      "id": "Q47152",
+      "label": "Mary Shelley",
+      "description": "English writer (1797–1851)",
+      "properties": {
+        "parent": ["William Godwin", "Mary Wollstonecraft"],
+        "spouse": ["Percy Bysshe Shelley"]
+      }
+    }
+  ]
+}
+
+

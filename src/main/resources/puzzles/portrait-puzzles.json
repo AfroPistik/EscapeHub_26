@@ -1,0 +1,47 @@
+{
+  "missionId": "villa-diodati",
+  "evidences": [
+    {
+      "id": "ev-portrait",
+      "title": "Πορτρέτο",
+      "initiallyRevealed": true,
+      "sourceType": "LOCAL_TEXT",
+      "externalQueryKey": null,
+      "content": "Πορτρέτο μιας νεαρής συγγραφέα. Στην πίσω όψη του κάδρου διαβάζεις: «Mary, γεννημένη το 1797. Το καλοκαίρι του 1816, κοντά στη λίμνη της Γενεύης, άρχισε να γράφει την ιστορία ενός τέρατος.» Πιο κάτω, τρία ονόματα συγγενών: William Godwin, Mary Wollstonecraft, Percy Bysshe Shelley."
+    },
+    {
+      "id": "ev-person",
+      "title": "Πρόσωπο",
+      "initiallyRevealed": false,
+      "sourceType": "EXTERNAL",
+      "externalQueryKey": "portrait-spouse",
+      "content": "Το πρόσωπο του πορτρέτου είναι η Mary Shelley και σύζυγός της ο Percy Bysshe Shelley."
+    }
+  ],
+  "puzzles": [
+    {
+      "id": "portrait-identify",
+      "puzzleType": "TEXT_ANSWER",
+      "description": "Ποια είναι η γυναίκα του πορτρέτου; Γράψε το όνομά της στα αγγλικά, όπως εμφανίζεται στο Wikidata.",
+      "solution": "Mary Shelley",
+      "prerequisitePuzzleIds": []
+    },
+    {
+      "id": "portrait-spouse",
+      "puzzleType": "TEXT_ANSWER",
+      "description": "Αναζήτησέ την στο Wikidata. Ποιο από τα τρία ονόματα της πίσω όψης είναι του συζύγου της (spouse); Γράψε το ολόκληρο στα αγγλικά.",
+      "solution": "Percy Bysshe Shelley",
+      "prerequisitePuzzleIds": ["portrait-identify"]
+    }
+  ],
+  "revealRules": [
+    {
+      "id": "r-reveal-person",
+      "targetEvidenceId": "ev-person",
+      "conditionPuzzleId": "portrait-spouse"
+    }
+  ]
+}
+
+
+
