@@ -17,6 +17,7 @@ import com.team.mission.model.RequiresAll;
 import com.team.mission.model.RevealWhen;
 import com.team.mission.model.Status;
 import org.springframework.stereotype.Component;
+import com.team.mission.api.RevealedEvidenceFilter;
 
 import java.util.HashSet;
 import java.util.List;
