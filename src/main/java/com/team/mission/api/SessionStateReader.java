@@ -7,4 +7,6 @@ package com.team.mission.api;
 public interface SessionStateReader {
 
     SessionSnapshot snapshotOf(long sessionId);
+
+    MissionState stateOf(long sessionId);
 }
