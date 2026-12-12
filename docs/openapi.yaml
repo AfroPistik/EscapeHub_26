@@ -207,7 +207,7 @@ components:
 
     ActionRejectedResponse:
       type: object
-      description: The mission engine rejected the action; the session state did not change
+      description: The mission engine rejected the action; the session state did not change. Clients must rely on code, not message. No other fields (e.g. remaining attempts, hints) are returned.
       required:
         - code
         - message
