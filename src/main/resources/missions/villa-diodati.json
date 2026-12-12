@@ -3,5 +3,43 @@
   "title": "Villa Diodati",
   "description": "Περιγραφή προς συμπλήρωση από το Squad 2.",
   "difficulty": "MEDIUM",
-  "estimatedMinutes": 60
+  "estimatedMinutes": 60,
+  "evidences": [
+    {
+      "id": "evidence-letter-1816",
+      "title": "Επιστολή 1816",
+      "initiallyRevealed": true,
+      "sourceType": "document",
+      "externalQueryKey": null,
+      "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Γενεύη, καλοκαίρι 1816. Η νεαρή Mary βρίσκεται εδώ, στη συντροφιά της Villa Diodati. Δεν φέρει ακόμη το όνομα του άνδρα που θα παντρευτεί πριν βγει ο χρόνος."
+    },
+    {
+      "id": "evidence-geneva-1816",
+      "title": "Γενεύη 1816",
+      "initiallyRevealed": false,
+      "sourceType": "wikidata",
+      "externalQueryKey": "villa-diodati-lookup-1816",
+      "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Η συνάντηση στη Γενεύη, το καλοκαίρι του 1816, επιβεβαιώθηκε."
+    }
+  ],
+  "stages": [],
+  "puzzles": [
+    {
+      "id": "villa-diodati-lookup-1816",
+      "description": "Αναζητήστε τη Mary Shelley στο Wikidata. Ποιον παντρεύτηκε το 1816; Γράψτε το πλήρες όνομα στα αγγλικά.",
+      "solution": null,
+      "puzzleType": "external-lookup",
+      "prerequisitePuzzleIds": []
+    }
+  ],
+  "rules": [
+    {
+      "type": "REVEAL_WHEN",
+      "id": "rule-reveal-geneva-1816",
+      "targetEvidenceId": "evidence-geneva-1816",
+      "conditionPuzzleId": "villa-diodati-lookup-1816"
+    }
+  ],
+  "initialUnlockedStageIds": [],
+  "initialRevealedEvidenceIds": ["evidence-letter-1816"]
 }
