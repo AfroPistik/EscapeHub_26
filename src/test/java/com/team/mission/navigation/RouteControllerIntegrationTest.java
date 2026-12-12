@@ -13,7 +13,7 @@ import org.springframework.mock.web.MockHttpSession;
 // Το @MockitoBean: βάλε το import με Alt+Enter (στο Spring Boot 4 / Spring 7 είναι στο
 // org.springframework.test.context.bean.override.mockito)
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-
+import static org.hamcrest.Matchers.hasSize;
 import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -121,7 +121,7 @@ class RouteControllerIntegrationTest extends IntegrationTestBase {
         mvc.perform(get("/api/sessions/" + sessionId + "/routes").session(alice))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.stageId == 'stage-portrait')].completed").value(true))
-                .andExpect(jsonPath("$[?(@.completed == true)].length()").value(1))
+                .andExpect(jsonPath("$[?(@.completed == true)]", hasSize(1)))
                 .andExpect(jsonPath("$[?(@.unlocked == false)]").isEmpty());
     }
 
