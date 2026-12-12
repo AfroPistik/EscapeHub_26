@@ -124,13 +124,10 @@ public class StandardMissionEngine implements MissionEngine {
         if (state.revealedEvidenceIds().contains(evidenceId)) {
             return reject(RejectionReason.ALREADY_REVEALED, "Evidence is already revealed: " + evidenceId);
         }
-        boolean lockedByUnsolvedPuzzle = definition.rules().stream()
-                .filter(RevealWhen.class::isInstance)
-                .map(RevealWhen.class::cast)
-                .filter(rule -> rule.targetEvidenceId().equals(evidenceId))
-                .anyMatch(rule -> !state.solvedPuzzleIds().contains(rule.conditionPuzzleId()));
-        if (lockedByUnsolvedPuzzle) {
+         boolean isRevealed = RevealedEvidenceFilter.isRevealConditionMet(definition, state, evidenceId);
+        if (!isRevealed) {
             return reject(RejectionReason.EVIDENCE_LOCKED, "Evidence is locked: " + evidenceId);
+        
         }
         return Optional.empty();
     }
