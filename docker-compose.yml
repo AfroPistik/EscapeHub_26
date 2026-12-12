@@ -16,5 +16,19 @@ services:
       timeout: 3s
       retries: 10
 
+  app:
+    image: ghcr.io/afropistik/escapehub_26:latest
+    build: .
+    container_name: escapehub-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/escapehub
+      SPRING_DATASOURCE_USERNAME: escapehub
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-escapehub_dev}
+    ports:
+      - "8080:8080"
+
 volumes:
   escapehub-data:

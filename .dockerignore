@@ -1,0 +1,12 @@
+.git
+.github
+.idea
+target
+node_modules
+frontend/node_modules
+cookies.txt
+login.json
+reg.json
+team.json
+review-export
+*.md
