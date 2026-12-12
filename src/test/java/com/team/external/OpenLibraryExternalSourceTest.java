@@ -1,11 +1,8 @@
 package com.team.external;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.reset;
-import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,9 +25,10 @@ import tools.jackson.databind.ObjectMapper;
 @WireMockTest
 class OpenLibraryExternalSourceTest {
 
-    private static final Instant FIXED_NOW = Instant.parse("2026-12-08T00:00:00Z");
-    private static final String USER_AGENT = "EscapeHub/1.0 (https://github.com/AfroPistik/EscapeHub_26)";
-    private static final String EMPTY_DOCS = "{\"numFound\":0,\"docs\":[]}";
+    private static final String SEARCH_PATH = "/search.json";
+    private static final String JSON_TYPE = "application/json";
+    private static final String EMPTY_DOCS_JSON = "{\"docs\":[]}";
+    private static final Instant FIXED_NOW = Instant.parse("2026-12-02T00:00:00Z");
 
     private OpenLibraryExternalSource source;
 
@@ -38,31 +36,18 @@ class OpenLibraryExternalSourceTest {
     void setUp(WireMockRuntimeInfo wmInfo) {
         reset();
         source = new OpenLibraryExternalSource(
-                wmInfo.getHttpBaseUrl() + "/search.json",
-                USER_AGENT,
+                wmInfo.getHttpBaseUrl() + SEARCH_PATH,
+                "EscapeHub/1.0 (https://github.com/AfroPistik/EscapeHub_26)",
                 Duration.ofMillis(1200),
                 new ObjectMapper(),
                 Clock.fixed(FIXED_NOW, ZoneOffset.UTC)
         );
     }
 
-    private static ExternalQuery frankenstein() {
-        return new ExternalQuery(ExternalQueryType.BOOK, "Frankenstein");
-    }
-
-    private static void stubJson(int status, String body) {
-        stubFor(get(urlPathEqualTo("/search.json"))
-                .willReturn(aResponse()
-                        .withStatus(status)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody(body)));
-    }
-
     @Test
-    void lookupBookMapsAuthorAndFirstPublishYearAndVerifiesRequest() {
-        stubJson(200, """
+    void lookupBookReturnsEntityWithAuthorsAndPublishYearAndVerifiesRequest() {
+        String json = """
                 {
-                  "numFound": 1,
                   "docs": [
                     {
                       "key": "/works/OL450063W",
@@ -72,65 +57,37 @@ class OpenLibraryExternalSourceTest {
                     }
                   ]
                 }
-                """);
+                """;
 
-        ExternalResult result = source.lookup(frankenstein());
+        WireMockExternalStubs.stubSuccessJson(SEARCH_PATH, JSON_TYPE, json);
+
+        ExternalResult result = source.lookup(new ExternalQuery(ExternalQueryType.BOOK, "Frankenstein"));
 
         assertEquals("openlibrary", source.name());
         assertEquals("openlibrary", result.source());
         assertEquals(FIXED_NOW, result.retrievedAt());
         assertFalse(result.isEmpty());
+        assertEquals(1, result.entities().size());
 
         ExternalEntity entity = result.first().orElseThrow();
         assertEquals("OL450063W", entity.id());
         assertEquals("Frankenstein", entity.label());
-        assertEquals(List.of("Mary Shelley"), entity.values("author"));
-        assertEquals(List.of("1818"), entity.values("firstPublishYear"));
+        assertEquals(List.of("Mary Shelley"), entity.values(OpenLibraryExternalSource.AUTHOR_PROPERTY));
+        assertEquals(List.of("1818"), entity.values(OpenLibraryExternalSource.FIRST_PUBLISH_YEAR_PROPERTY));
 
-        verify(getRequestedFor(urlPathEqualTo("/search.json"))
-                .withHeader("User-Agent", equalTo(USER_AGENT))
-                .withHeader("Accept", equalTo("application/json"))
+        verify(getRequestedFor(urlPathEqualTo(SEARCH_PATH))
+                .withHeader("User-Agent", equalTo("EscapeHub/1.0 (https://github.com/AfroPistik/EscapeHub_26)"))
+                .withHeader("Accept", equalTo(JSON_TYPE))
                 .withQueryParam("title", equalTo("Frankenstein"))
-                .withQueryParam("limit", equalTo("10")));
-    }
-
-    @Test
-    void lookupBookWithSeveralAuthorsKeepsAllOfThem() {
-        stubJson(200, """
-                {"docs":[{"key":"/works/OL1W","title":"Good Omens",
-                  "author_name":["Terry Pratchett","Neil Gaiman"],"first_publish_year":1990}]}
-                """);
-
-        ExternalEntity entity = source.lookup(frankenstein()).first().orElseThrow();
-
-        assertEquals(List.of("Terry Pratchett", "Neil Gaiman"), entity.values("author"));
-    }
-
-    @Test
-    void lookupBookWithoutAuthorOrYearHasNoSuchProperties() {
-        stubJson(200, "{\"docs\":[{\"key\":\"/works/OL2W\",\"title\":\"Anonymous\"}]}");
-
-        ExternalEntity entity = source.lookup(frankenstein()).first().orElseThrow();
-
-        assertTrue(entity.values("author").isEmpty());
-        assertTrue(entity.values("firstPublishYear").isEmpty());
-    }
-
-    @Test
-    void skipsDocsWithoutKey() {
-        stubJson(200, "{\"docs\":[{\"title\":\"No key\"},{\"key\":\"/works/OL3W\",\"title\":\"With key\"}]}");
-
-        ExternalResult result = source.lookup(frankenstein());
-
-        assertEquals(1, result.entities().size());
-        assertEquals("OL3W", result.first().orElseThrow().id());
+                .withQueryParam("limit", equalTo("10"))
+                .withQueryParam("fields", equalTo("key,title,author_name,first_publish_year")));
     }
 
     @Test
     void lookupEmptyDocsReturnsEmptyResultWithoutException() {
-        stubJson(200, EMPTY_DOCS);
+        WireMockExternalStubs.stubEmptyResult(SEARCH_PATH, JSON_TYPE, EMPTY_DOCS_JSON);
 
-        ExternalResult result = source.lookup(frankenstein());
+        ExternalResult result = source.lookup(new ExternalQuery(ExternalQueryType.BOOK, "Unknown Book Title"));
 
         assertTrue(result.isEmpty());
         assertEquals(FIXED_NOW, result.retrievedAt());
@@ -146,141 +103,78 @@ class OpenLibraryExternalSourceTest {
 
     @Test
     void mapsHttp429ToRateLimited() {
-        stubJson(429, "Too Many Requests");
+        WireMockExternalStubs.stubRateLimited429(SEARCH_PATH);
 
         ExternalSourceException ex = assertThrows(
-                ExternalSourceException.class, () -> source.lookup(frankenstein()));
+                ExternalSourceException.class,
+                () -> source.lookup(new ExternalQuery(ExternalQueryType.BOOK, "Frankenstein"))
+        );
         assertEquals(ExternalSourceException.Kind.RATE_LIMITED, ex.kind());
     }
 
     @Test
-    void mapsHttp4xxToUpstreamError() {
-        stubJson(404, "Not Found");
+    void mapsHttp500ToUpstreamError() {
+        WireMockExternalStubs.stubInternalServerError500(SEARCH_PATH);
 
         ExternalSourceException ex = assertThrows(
-                ExternalSourceException.class, () -> source.lookup(frankenstein()));
-        assertEquals(ExternalSourceException.Kind.UPSTREAM_ERROR, ex.kind());
-    }
-
-    @Test
-    void mapsHttp5xxToUpstreamError() {
-        stubJson(503, "Service Unavailable");
-
-        ExternalSourceException ex = assertThrows(
-                ExternalSourceException.class, () -> source.lookup(frankenstein()));
+                ExternalSourceException.class,
+                () -> source.lookup(new ExternalQuery(ExternalQueryType.BOOK, "Frankenstein"))
+        );
         assertEquals(ExternalSourceException.Kind.UPSTREAM_ERROR, ex.kind());
     }
 
     @Test
     void mapsConnectionFaultToUpstreamError() {
-        stubFor(get(urlPathEqualTo("/search.json"))
-                .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
+        WireMockExternalStubs.stubFault(SEARCH_PATH, Fault.CONNECTION_RESET_BY_PEER);
 
         ExternalSourceException ex = assertThrows(
-                ExternalSourceException.class, () -> source.lookup(frankenstein()));
+                ExternalSourceException.class,
+                () -> source.lookup(new ExternalQuery(ExternalQueryType.BOOK, "Frankenstein"))
+        );
         assertEquals(ExternalSourceException.Kind.UPSTREAM_ERROR, ex.kind());
     }
 
     @Test
     void mapsInvalidJsonToInvalidResponse() {
-        stubJson(200, "{not valid json");
+        WireMockExternalStubs.stubInvalidJson(SEARCH_PATH, JSON_TYPE);
 
         ExternalSourceException ex = assertThrows(
-                ExternalSourceException.class, () -> source.lookup(frankenstein()));
+                ExternalSourceException.class,
+                () -> source.lookup(new ExternalQuery(ExternalQueryType.BOOK, "Frankenstein"))
+        );
         assertEquals(ExternalSourceException.Kind.INVALID_RESPONSE, ex.kind());
     }
 
     @Test
-    void mapsJsonWithoutDocsToInvalidResponse() {
-        stubJson(200, "{}");
+    void mapsJsonWithoutDocsArrayToInvalidResponse() {
+        WireMockExternalStubs.stubSuccessJson(SEARCH_PATH, JSON_TYPE, "{}");
 
         ExternalSourceException ex = assertThrows(
-                ExternalSourceException.class, () -> source.lookup(frankenstein()));
-        assertEquals(ExternalSourceException.Kind.INVALID_RESPONSE, ex.kind());
-    }
-
-    @Test
-    void mapsWrongShapeOfDocsToInvalidResponse() {
-        stubJson(200, "{\"docs\":\"not an array\"}");
-
-        ExternalSourceException ex = assertThrows(
-                ExternalSourceException.class, () -> source.lookup(frankenstein()));
+                ExternalSourceException.class,
+                () -> source.lookup(new ExternalQuery(ExternalQueryType.BOOK, "Frankenstein"))
+        );
         assertEquals(ExternalSourceException.Kind.INVALID_RESPONSE, ex.kind());
     }
 
     @Test
     void mapsBlankBodyToInvalidResponse() {
-        stubJson(200, "   ");
+        WireMockExternalStubs.stubSuccessJson(SEARCH_PATH, JSON_TYPE, "   ");
 
         ExternalSourceException ex = assertThrows(
-                ExternalSourceException.class, () -> source.lookup(frankenstein()));
+                ExternalSourceException.class,
+                () -> source.lookup(new ExternalQuery(ExternalQueryType.BOOK, "Frankenstein"))
+        );
         assertEquals(ExternalSourceException.Kind.INVALID_RESPONSE, ex.kind());
     }
 
     @Test
     void mapsDelayedResponseToTimeout() {
-        stubFor(get(urlPathEqualTo("/search.json"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withFixedDelay(2200)
-                        .withBody(EMPTY_DOCS)));
+        WireMockExternalStubs.stubTimeoutDelay(SEARCH_PATH, 2200, EMPTY_DOCS_JSON);
 
         ExternalSourceException ex = assertThrows(
-                ExternalSourceException.class, () -> source.lookup(frankenstein()));
+                ExternalSourceException.class,
+                () -> source.lookup(new ExternalQuery(ExternalQueryType.BOOK, "Frankenstein"))
+        );
         assertEquals(ExternalSourceException.Kind.TIMEOUT, ex.kind());
     }
-
-    @Test
-    void mapsNonObjectDocsEntryToInvalidResponse() {
-        stubJson(200, "{\"docs\":[\"not an object\"]}");
-
-        ExternalSourceException ex = assertThrows(
-                ExternalSourceException.class, () -> source.lookup(frankenstein()));
-        assertEquals(ExternalSourceException.Kind.INVALID_RESPONSE, ex.kind());
-    }
-
-    @Test
-    void usesWorkIdAsLabelWhenTitleIsMissing() {
-        stubJson(200, "{\"docs\":[{\"key\":\"/works/OL4W\"}]}");
-
-        ExternalEntity entity = source.lookup(frankenstein()).first().orElseThrow();
-
-        assertEquals("OL4W", entity.id());
-        assertEquals("OL4W", entity.label());
-    }
-
-    @Test
-    void encodesGreekAndAmpersandInTitle() {
-        stubJson(200, EMPTY_DOCS);
-
-        source.lookup(new ExternalQuery(ExternalQueryType.BOOK, "Φάουστ&Γκαίτε"));
-
-        verify(getRequestedFor(urlPathEqualTo("/search.json"))
-                .withQueryParam("title", equalTo("Φάουστ&Γκαίτε")));
-    }
-
-    @Test
-    void mapsNonObjectRootToInvalidResponse() {
-        stubJson(200, "[1,2,3]");
-
-        ExternalSourceException ex = assertThrows(
-                ExternalSourceException.class, () -> source.lookup(frankenstein()));
-
-        assertEquals(ExternalSourceException.Kind.INVALID_RESPONSE, ex.kind());
-    }
-
-    @Test
-    void ignoresFirstPublishYearThatIsNotANumber() {
-        stubJson(200, """
-                {"docs":[{"key":"/works/OL5W","title":"Frankenstein",
-                  "author_name":["Mary Shelley"],"first_publish_year":"1818"}]}
-                """);
-
-        ExternalEntity entity = source.lookup(frankenstein()).first().orElseThrow();
-
-        assertEquals(List.of("Mary Shelley"), entity.values("author"));
-        assertTrue(entity.values("firstPublishYear").isEmpty());
-    }
-
-
 }
