@@ -1,21 +1,30 @@
+import { friendlyMessage } from './errors'
+
 export class ApiError extends Error {
     constructor(status, body) {
-        super(body?.message || 'Κάτι πήγε στραβά')
+        super(friendlyMessage(status, body))
         this.status = status
         this.code = body?.code
-        this.fieldErrors = body?.fieldErrors || {}    }
+        this.serverMessage = body?.message
+        this.fieldErrors = body?.fieldErrors || {}
+    }
 }
 
 let onUnauthorized = () => {}
 export const setUnauthorizedHandler = fn => { onUnauthorized = fn }
 
 async function request(method, path, body, { skip401 = false } = {}) {
-    const res = await fetch(`/api${path}`, {
-        method,
-        credentials: 'include', // στέλνει το session cookie
-        headers: body ? { 'Content-Type': 'application/json' } : undefined,
-        body: body ? JSON.stringify(body) : undefined,
-    })
+    let res
+    try {
+        res = await fetch(`/api${path}`, {
+            method,
+            credentials: 'include', // στέλνει το session cookie
+            headers: body ? { 'Content-Type': 'application/json' } : undefined,
+            body: body ? JSON.stringify(body) : undefined,
+        })
+    } catch {
+        throw new ApiError(0, null) // ο διακομιστής δεν απαντά
+    }
     if (res.status === 204) return null
     const data = await res.json().catch(() => null)
     if (!res.ok) {

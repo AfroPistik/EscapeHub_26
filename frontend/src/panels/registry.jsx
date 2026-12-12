@@ -1,0 +1,21 @@
+import { MyTeamsPage } from '../pages/MyTeamsPage'
+import JoinTeamPage from '../pages/JoinTeamPage'
+import TeamDetailPage from '../pages/TeamDetailPage'
+
+/**
+ * Μητρώο οθονών (panels). Κάθε αντικείμενο:
+ *  - id:      μοναδικό όνομα (π.χ. 'teams')
+ *  - path:    διαδρομή (π.χ. '/teams' ή '/teams/:id')
+ *  - title:   τίτλος στο μενού
+ *  - element: η σελίδα, π.χ. <MyTeamsPage />
+ *  - nav:     true = εμφανίζεται στο επάνω μενού
+ * Όλες οι οθόνες απαιτούν σύνδεση (RequireAuth). Οι σελίδες login/register είναι στο App.jsx.
+ */
+export const panels = [
+    { id: 'teams', path: '/teams', title: 'Οι ομάδες μου', element: <MyTeamsPage />, nav: true },
+    { id: 'team-join', path: '/teams/join', title: 'Ένταξη με κωδικό', element: <JoinTeamPage />, nav: true },
+    { id: 'team-detail', path: '/teams/:id', title: 'Ομάδα', element: <TeamDetailPage /> },
+    // Κατάλογος και αποστολή: προστίθενται στο Μέρος 2
+]
+
+export const navPanels = panels.filter(panel => panel.nav)
