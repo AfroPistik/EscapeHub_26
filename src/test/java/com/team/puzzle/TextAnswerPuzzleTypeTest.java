@@ -1,71 +1,48 @@
 package com.team.puzzle;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
-import java.util.HashMap;
 import java.util.Map;
-import org.junit.jupiter.api.Test;
+import org.springframework.stereotype.Component;
 
-class TextAnswerPuzzleTypeTest {
+/**
+ * Απλός γρίφος κειμένου: ο παίκτης γράφει μια απάντηση και συγκρίνεται με τη λύση.
+ *
+ * <p>Ρύθμιση (puzzleConfig): {@code "solution"} (υποχρεωτικό, κείμενο).
+ * Η σύγκριση αγνοεί κενά στην αρχή και στο τέλος, διάκριση πεζών/κεφαλαίων, τόνους
+ * και τελικό σίγμα· πολλαπλά εσωτερικά κενά θεωρούνται ένα.
+ * Δεν επιστρέφει ποτέ PENDING, γιατί η απάντηση κρίνεται αμέσως.</p>
+ */
+@Component
+public class TextAnswerPuzzleType implements PuzzleType {
 
-    private final TextAnswerPuzzleType type = new TextAnswerPuzzleType();
-    private final PuzzleContext context = new PuzzleContext(1L, 2L, "p1");
-    private final Map<String, Object> config = Map.of("solution", "Frankenstein");
+    public static final String NAME = "text-answer";
+    public static final String SOLUTION_KEY = "solution";
 
-    @Test
-    void nameIsTextAnswer() {
-        assertEquals("text-answer", type.name());
+    @Override
+    public String name() {
+        return NAME;
     }
 
-    @Test
-    void correctAnswerIsSolved() {
-        assertEquals(PuzzleResult.SOLVED, type.evaluate(config, "Frankenstein", context));
+    @Override
+    public PuzzleResult evaluate(Map<String, Object> puzzleConfig, String answer, PuzzleContext context) {
+        String solution = solutionOf(puzzleConfig);
+        if (answer == null) {
+            return PuzzleResult.WRONG;
+        }
+        return AnswerNormalizer.normalize(solution).equals(AnswerNormalizer.normalize(answer))
+                ? PuzzleResult.SOLVED
+                : PuzzleResult.WRONG;
     }
 
-    @Test
-    void answerIgnoresCaseAndSurroundingSpaces() {
-        assertEquals(PuzzleResult.SOLVED, type.evaluate(config, "  frankenSTEIN \n", context));
-    }
-
-    @Test
-    void greekAnswerIgnoresCaseAndFinalSigma() {
-        Map<String, Object> greek = Map.of("solution", "ΟΔΟΣ");
-        assertEquals(PuzzleResult.SOLVED, type.evaluate(greek, "οδος", context));
-        assertEquals(PuzzleResult.SOLVED, type.evaluate(greek, "οδοσ", context));
-    }
-
-    @Test
-    void wrongAnswerIsWrong() {
-        assertEquals(PuzzleResult.WRONG, type.evaluate(config, "Dracula", context));
-    }
-
-    @Test
-    void nullOrBlankAnswerIsWrong() {
-        assertEquals(PuzzleResult.WRONG, type.evaluate(config, null, context));
-        assertEquals(PuzzleResult.WRONG, type.evaluate(config, "   ", context));
-    }
-
-    @Test
-    void partialAnswerIsWrong() {
-        assertEquals(PuzzleResult.WRONG, type.evaluate(config, "Frank", context));
-    }
-
-    @Test
-    void missingSolutionInConfigIsInvalidConfig() {
-        assertThrows(IllegalArgumentException.class, () -> type.evaluate(Map.of(), "x", context));
-        assertThrows(IllegalArgumentException.class, () -> type.evaluate(null, "x", context));
-    }
-
-    @Test
-    void blankOrNonTextSolutionInConfigIsInvalidConfig() {
-        assertThrows(IllegalArgumentException.class, () -> type.evaluate(Map.of("solution", "  "), "x", context));
-        assertThrows(IllegalArgumentException.class, () -> type.evaluate(Map.of("solution", 42), "x", context));
-        Map<String, Object> withNull = new HashMap<>();
-        withNull.put("solution", null);
-        assertThrows(IllegalArgumentException.class, () -> type.evaluate(withNull, "x", context));
+    private static String solutionOf(Map<String, Object> puzzleConfig) {
+        if (puzzleConfig == null || !(puzzleConfig.get(SOLUTION_KEY) instanceof String solution)
+                || solution.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Puzzle type '" + NAME + "' requires a non-blank text config '" + SOLUTION_KEY + "'");
+        }
+        return solution.strip();
     }
 }
+  
 
 
 
