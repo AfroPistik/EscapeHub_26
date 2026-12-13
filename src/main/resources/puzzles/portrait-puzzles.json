@@ -10,7 +10,7 @@
       "content": "Πορτρέτο μιας νεαρής συγγραφέα. Στην πίσω όψη του κάδρου διαβάζεις: «Mary, γεννημένη το 1797. Το καλοκαίρι του 1816, κοντά στη λίμνη της Γενεύης, άρχισε να γράφει την ιστορία ενός τέρατος.» Πιο κάτω, τρία ονόματα συγγενών: William Godwin, Mary Wollstonecraft, Percy Bysshe Shelley."
     },
     {
-      "id": "ev-person",
+      "id": "person",
       "title": "Πρόσωπο",
       "initiallyRevealed": false,
       "sourceType": "EXTERNAL",
@@ -37,11 +37,8 @@
   "revealRules": [
     {
       "id": "r-reveal-person",
-      "targetEvidenceId": "ev-person",
+      "targetEvidenceId": "person",
       "conditionPuzzleId": "portrait-spouse"
     }
   ]
 }
-
-
-
