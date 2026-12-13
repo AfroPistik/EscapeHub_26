@@ -28,6 +28,8 @@ const DEFAULT = 'Κάτι πήγε στραβά. Δοκίμασε ξανά.'
 export function friendlyMessage(status, body) {
     if (body?.code && BY_CODE[body.code]) return BY_CODE[body.code]
     if (BY_STATUS[status]) return BY_STATUS[status]
+        // Συνειδητή επιλογή: για κάθε σφάλμα server δεν δείχνουμε το μήνυμα του backend
+        // (μπορεί να περιέχει τεχνικές λεπτομέρειες).
     if (status >= 500) return 'Προέκυψε πρόβλημα στον διακομιστή. Δοκίμασε ξανά σε λίγο.'
     // Μηνύματα της εφαρμογής (π.χ. «Ο κωδικός πρόσκλησης είναι άκυρος.») μένουν όπως είναι
     if (body?.message) return body.message
