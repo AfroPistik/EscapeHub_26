@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
+import { friendlyMessage } from '../api/errors'
 import { teamsApi } from '../api/teamsApi'
 import { MyTeamsPage } from './MyTeamsPage'
 import TeamDetailPage from './TeamDetailPage'
@@ -78,7 +79,7 @@ describe('MyTeamsPage', () => {
     renderWithRouter()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /Αποτυχία φόρτωσης ομάδων/i,
+            friendlyMessage(500, null),
     )
   })
 
@@ -166,7 +167,7 @@ describe('MyTeamsPage', () => {
     )
   })
 
-  it('εμφανίζει γενικό σφάλμα backend όταν επιστρέφει ApiError χωρίς fieldErrors', async () => {
+  it('εμφανίζει φιλικό μήνυμα όταν το backend επιστρέφει σφάλμα server', async () => {
     vi.mocked(teamsApi.getMyTeams).mockResolvedValue([])
 
     vi.mocked(teamsApi.createTeam).mockRejectedValue(
@@ -188,7 +189,7 @@ describe('MyTeamsPage', () => {
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Παρουσιάστηκε σφάλμα διακομιστή κατά τη δημιουργία ομάδας',
+        friendlyMessage(500, null),
     )
   })
 
