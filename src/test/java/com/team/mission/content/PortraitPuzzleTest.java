@@ -73,10 +73,10 @@ class PortraitPuzzleTest {
         MissionState state = engine.initialState(definition);
 
         state = solve(definition, state, "portrait-identify", "mary shelley");
-        assertThat(state.revealedEvidenceIds()).doesNotContain("ev-person");
+        assertThat(state.revealedEvidenceIds()).doesNotContain("person");
 
         state = solve(definition, state, "portrait-spouse", " Percy Bysshe Shelley ");
-        assertThat(state.revealedEvidenceIds()).contains("ev-person");
+        assertThat(state.revealedEvidenceIds()).contains("person");
     }
 
     @Test
@@ -191,5 +191,3 @@ class PortraitPuzzleTest {
                 .filter(p -> p.id().equals(id)).findFirst().orElseThrow();
     }
 }
-
-
