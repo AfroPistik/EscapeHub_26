@@ -27,15 +27,15 @@ class StandardMissionEngineTest {
         var evLocked = new Evidence("ev-locked", "Κλειδωμένο Στοιχείο", true, "LOCAL_TEXT", null, "Κείμενο 3");
         var evExtra = new Evidence("ev-extra", "Δεύτερο Στοιχείο", true, "LOCAL_TEXT", null, "Κείμενο 4");
 
-        var stage1 = new Stage("stage-1", "Είσοδος", Set.of("p1"), Set.of());
-        var stage2 = new Stage("stage-2", "Κρύπτη", Set.of("p2"), Set.of());
+        var stage1 = new Stage("stage-1", "Είσοδος", Set.of(), Set.of("p1"));
+        var stage2 = new Stage("stage-2", "Κρύπτη", Set.of(), Set.of("p2"));
         var stageCombined = new Stage("stage-3", "Μυστικό Δωμάτιο", Set.of(), Set.of());
 
         var p1 = new Puzzle("p1", "Γρίφος 1", "1610", "TEXT_ANSWER", Set.of());
         var p2 = new Puzzle("p2", "Γρίφος 2", "BYRON", "TEXT_ANSWER", Set.of("p1"));
         var pOrphan = new Puzzle("p-orphan", "Ανεξάρτητος Γρίφος", "FREE", "TEXT_ANSWER", Set.of());
 
-        var revealRule = new RevealWhen("r-reveal", "p1", "ev-locked");
+        var revealRule = new RevealWhen("r-reveal", "ev-locked", "p1");
         var unlockStage2 = new RequiresAll("r-unlock-2", "stage-2", Set.of("ev-locked"));
         var combineRule = new RequiresAll("r-combine", "stage-3", Set.of("ev-init", "ev-free"));
 
@@ -165,7 +165,7 @@ class StandardMissionEngineTest {
 
     private void assertRejected(ApplyResult result, RejectionReason expectedReason) {
         assertThat(result).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) result).reason()).isEqualTo(expectedReason);
+        assertThat(((Rejected) result).code()).isEqualTo(expectedReason);
     }
 }
 
