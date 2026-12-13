@@ -122,6 +122,28 @@
                     </execution>
                 </executions>
             </plugin>
-        </plugins>
-    </build>
+      
+        <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <version>1.17.4</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-junit5-plugin</artifactId>
+                        <version>1.2.1</version>
+                    </dependency>
+                </dependencies>
+                <configuration>
+                    <targetClasses>
+                        <param>com.team.mission.engine.*</param>
+                        <param>com.team.mission.api.*</param>
+                    </targetClasses>
+                    <targetTests>
+                        <param>com.team.engine.*</param>
+                    </targetTests>
+                </configuration>
+            </plugin>
+            </plugins>     
+  </build>
 </project>

@@ -2,6 +2,8 @@
   "id": "alpha",
   "title": "Alpha",
   "description": "Πρώτη αποστολή",
+  "difficulty": "EASY",
+  "estimatedMinutes": 30,
   "paths": [ { "name": "Βιβλιοθήκη" } ],
   "answer": "secret"
 }

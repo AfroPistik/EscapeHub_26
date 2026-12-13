@@ -1,5 +1,129 @@
 {
   "id": "villa-diodati",
   "title": "Villa Diodati",
-  "description": "Περιγραφή προς συμπλήρωση από το Squad 2."
+  "description": "Περιγραφή προς συμπλήρωση από το Squad 2.",
+  "difficulty": "MEDIUM",
+  "estimatedMinutes": 60,
+  "evidences": [
+    {
+      "id": "evidence-letter-1816",
+      "title": "Επιστολή 1816",
+      "initiallyRevealed": true,
+      "sourceType": "document",
+      "externalQueryKey": null,
+      "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Γενεύη, καλοκαίρι 1816. Η νεαρή Mary βρίσκεται εδώ, στη συντροφιά της Villa Diodati. Δεν φέρει ακόμη το όνομα του άνδρα που θα παντρευτεί πριν βγει ο χρόνος."
+    },
+    {
+      "id": "geneva-1816",
+      "title": "Γενεύη 1816",
+      "initiallyRevealed": false,
+      "sourceType": "wikidata",
+      "externalQueryKey": "villa-diodati-lookup-1816",
+      "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Η συνάντηση στη Γενεύη, το καλοκαίρι του 1816, επιβεβαιώθηκε."
+    },
+    {
+      "id": "evidence-book-no-cover",
+      "title": "Βιβλίο χωρίς εξώφυλλο",
+      "initiallyRevealed": true,
+      "sourceType": "document",
+      "externalQueryKey": null,
+      "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Ένα φθαρμένο βιβλίο στη βιβλιοθήκη της βίλας. Το εξώφυλλο λείπει· στην πρώτη σελίδα σώζεται μόνο ο υπότιτλος: «The Modern Prometheus»."
+    },
+    {
+      "id": "book",
+      "title": "Βιβλίο",
+      "initiallyRevealed": false,
+      "sourceType": "openlibrary",
+      "externalQueryKey": "book-prometheus",
+      "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Το βιβλίο αναγνωρίστηκε: συγγραφέας και χρονιά πρώτης έκδοσης επιβεβαιώθηκαν."
+    },
+    {
+      "id": "ev-portrait",
+      "title": "Πορτρέτο",
+      "initiallyRevealed": true,
+      "sourceType": "document",
+      "externalQueryKey": null,
+      "content": "Πορτρέτο μιας νεαρής συγγραφέα. Στην πίσω όψη του κάδρου διαβάζεις: «Mary, γεννημένη το 1797. Το καλοκαίρι του 1816, κοντά στη λίμνη της Γενεύης, άρχισε να γράφει την ιστορία ενός τέρατος.» Πιο κάτω, τρία ονόματα συγγενών: William Godwin, Mary Wollstonecraft, Percy Bysshe Shelley."
+    },
+    {
+      "id": "person",
+      "title": "Πρόσωπο",
+      "initiallyRevealed": false,
+      "sourceType": "wikidata",
+      "externalQueryKey": "portrait-spouse",
+      "content": "Το πρόσωπο του πορτρέτου είναι η Mary Shelley και σύζυγός της ο Percy Bysshe Shelley."
+    }
+  ],
+  "stages": [
+    {
+      "id": "stage-letter",
+      "title": "Διαδρομή Επιστολής",
+      "connectedStageIds": [],
+      "requiredPuzzleIds": ["villa-diodati-lookup-1816"]
+    },
+    {
+      "id": "stage-book",
+      "title": "Διαδρομή Βιβλίου",
+      "connectedStageIds": [],
+      "requiredPuzzleIds": ["book-prometheus"]
+    },
+    {
+      "id": "stage-portrait",
+      "title": "Διαδρομή Πορτρέτου",
+      "connectedStageIds": [],
+      "requiredPuzzleIds": ["portrait-identify", "portrait-spouse"]
+    }
+  ],
+  "puzzles": [
+    {
+      "id": "villa-diodati-lookup-1816",
+      "description": "Αναζητήστε τη Mary Shelley στο Wikidata. Ποιον παντρεύτηκε το 1816; Γράψτε το πλήρες όνομα στα αγγλικά.",
+      "solution": null,
+      "puzzleType": "external-lookup",
+      "prerequisitePuzzleIds": []
+    },
+    {
+      "id": "book-prometheus",
+      "description": "Το βιβλίο χωρίς εξώφυλλο έχει μόνο τον υπότιτλο «The Modern Prometheus». Βρείτε το στο Open Library: ποιος το έγραψε και ποια χρονιά εκδόθηκε πρώτη φορά; Γράψτε όνομα συγγραφέα και έτος, π.χ. «Όνομα Επώνυμο 1900».",
+      "solution": null,
+      "puzzleType": "external-lookup",
+      "prerequisitePuzzleIds": []
+    },
+    {
+      "id": "portrait-identify",
+      "description": "Ποια είναι η γυναίκα του πορτρέτου; Γράψε το όνομά της στα αγγλικά, όπως εμφανίζεται στο Wikidata.",
+      "solution": "Mary Shelley",
+      "puzzleType": "text-answer",
+      "prerequisitePuzzleIds": []
+    },
+    {
+      "id": "portrait-spouse",
+      "description": "Αναζήτησέ την στο Wikidata. Ποιο από τα τρία ονόματα της πίσω όψης είναι του συζύγου της (spouse); Γράψε το ολόκληρο στα αγγλικά.",
+      "solution": null,
+      "puzzleType": "external-lookup",
+      "prerequisitePuzzleIds": ["portrait-identify"]
+    }
+  ],
+  "rules": [
+    {
+      "type": "REVEAL_WHEN",
+      "id": "rule-reveal-geneva-1816",
+      "targetEvidenceId": "geneva-1816",
+      "conditionPuzzleId": "villa-diodati-lookup-1816"
+    },
+    {
+      "type": "REVEAL_WHEN",
+      "id": "rule-reveal-book",
+      "targetEvidenceId": "book",
+      "conditionPuzzleId": "book-prometheus"
+    },
+    {
+      "type": "REVEAL_WHEN",
+      "id": "rule-reveal-person",
+      "targetEvidenceId": "person",
+      "conditionPuzzleId": "portrait-spouse"
+    }
+  ],
+  "initialUnlockedStageIds": ["stage-letter", "stage-book", "stage-portrait"],
+  "initialRevealedEvidenceIds": ["evidence-letter-1816", "evidence-book-no-cover", "ev-portrait"]
 }

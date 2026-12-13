@@ -62,7 +62,12 @@ public final class JsonMissionCatalog implements MissionCatalog {
                 if (file.id() == null || file.id().isBlank()) {
                     throw new IllegalStateException("Mission without id: " + resource.getFilename());
                 }
-                MissionSummary summary = new MissionSummary(file.id(), file.title(), file.description());
+                MissionSummary summary = new MissionSummary(
+                        file.id(),
+                        file.title(),
+                        file.description(),
+                        file.difficulty(),
+                        file.estimatedMinutes());
                 if (result.putIfAbsent(file.id(), summary) != null) {
                     throw new IllegalStateException("Duplicate mission id: " + file.id());
                 }
@@ -75,5 +80,9 @@ public final class JsonMissionCatalog implements MissionCatalog {
 
     // Η μορφή του αρχείου. Αγνοεί ό,τι άλλο προσθέσει το Squad 2 (διαδρομές, γρίφους, απαντήσεις).
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record MissionFile(String id, String title, String description) { }
+    record MissionFile(String id,
+                       String title,
+                       String description,
+                       MissionDifficulty difficulty,
+                       Integer estimatedMinutes) { }
 }

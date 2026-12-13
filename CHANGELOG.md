@@ -3,6 +3,12 @@
 Όλες οι σημαντικές αλλαγές του project καταγράφονται εδώ.
 Η μορφή βασίζεται στο [Keep a Changelog](https://keepachangelog.com/el/1.1.0/).
 
+## [Unreleased]
+
+### Προστέθηκαν
+
+- Multi-stage Dockerfile, workflow δημοσίευσης image στο GHCR με το version tag του release (μόνο μετά από επιτυχή tests), έλεγχος του Docker build στα PR και docker-compose που τρέχει την εφαρμογή μαζί με την PostgreSQL (E12-S3).
+
 ## [0.1.0] - 2026-11-30
 
 ### Προστέθηκαν
