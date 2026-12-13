@@ -21,14 +21,14 @@
   "puzzles": [
     {
       "id": "portrait-identify",
-      "puzzleType": "TEXT_ANSWER",
+      "puzzleType": "text-answer",
       "description": "Ποια είναι η γυναίκα του πορτρέτου; Γράψε το όνομά της στα αγγλικά, όπως εμφανίζεται στο Wikidata.",
       "solution": "Mary Shelley",
       "prerequisitePuzzleIds": []
     },
     {
       "id": "portrait-spouse",
-      "puzzleType": "TEXT_ANSWER",
+      "puzzleType": "text-answer",
       "description": "Αναζήτησέ την στο Wikidata. Ποιο από τα τρία ονόματα της πίσω όψης είναι του συζύγου της (spouse); Γράψε το ολόκληρο στα αγγλικά.",
       "solution": "Percy Bysshe Shelley",
       "prerequisitePuzzleIds": ["portrait-identify"]
