@@ -14,7 +14,7 @@ import org.slf4j.LoggerFactory;
  * <p>Το όριο είναι καθολικό ανά πηγή (όχι ανά χρήστη) και μοιράζεται σε όλα τα αιτήματα
  * που περνούν από αυτόν τον decorator.</p>
  */
-public class RateLimitedExternalSource implements ExternalSource {
+public final class RateLimitedExternalSource implements ExternalSource {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitedExternalSource.class);
 
