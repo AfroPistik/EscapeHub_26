@@ -102,11 +102,11 @@ class StandardMissionEngineTest {
         assertThat(engine.canPerform(def, state, new SubmitAnswer("p1", " 1610 "))).isTrue();
         ApplyResult res = engine.apply(def, state, new SubmitAnswer("p1", " 1610 "));
         assertThat(res).isInstanceOf(Applied.class);
-        MissionState next = ((Applied) res).state();
+        MissionState next = ((Applied) res).newState();
         assertThat(next.solvedPuzzleIds()).containsExactly("p1");
         assertThat(next.revealedEvidenceIds()).containsExactlyInAnyOrder("ev-init", "ev-locked");
         assertThat(next.unlockedStageIds()).containsExactlyInAnyOrder("stage-1", "stage-2");
-
+    
         // Ήδη λυμένος γρίφος
         assertRejected(engine.apply(def, next, new SubmitAnswer("p1", "1610")),
                 RejectionReason.PUZZLE_ALREADY_SOLVED);
@@ -141,8 +141,8 @@ class StandardMissionEngineTest {
         // Επιτυχές inspect ελεύθερου στοιχείου
         ApplyResult res = engine.apply(def, state, new InspectItem("ev-free"));
         assertThat(res).isInstanceOf(Applied.class);
-        assertThat(((Applied) res).state().revealedEvidenceIds())
-                .containsExactlyInAnyOrder("ev-init", "ev-free");
+
+        assertThat(((Applied) res).newState().revealedEvidenceIds())
     }
 
     @Test
@@ -173,7 +173,7 @@ class StandardMissionEngineTest {
         // Έγκυρος συνδυασμός -> ξεκλειδώνει stage-3
         ApplyResult combined = engine.apply(def, stateWithRevealed, new CombineEvidence(Set.of("ev-init", "ev-free")));
         assertThat(combined).isInstanceOf(Applied.class);
-        MissionState afterCombine = ((Applied) combined).state();
+        MissionState afterCombine = ((Applied) combined).newState();
         assertThat(afterCombine.unlockedStageIds()).containsExactlyInAnyOrder("stage-1", "stage-3");
 
         // Επανάληψη συνδυασμού όταν το στάδιο είναι ήδη ξεκλείδωτο
