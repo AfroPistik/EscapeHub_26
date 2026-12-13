@@ -44,7 +44,7 @@ class GenevaLetterPuzzleTest {
 
     private static final String PUZZLE_ID = "villa-diodati-lookup-1816";
     private static final String LETTER_ID = "evidence-letter-1816";
-    private static final String FINDING_ID = "evidence-geneva-1816";
+    private static final String FINDING_ID = "geneva-1816";
 
     private final ObjectMapper mapper = JsonMapper.builder().build();
     private final StandardMissionEngine engine = new StandardMissionEngine();
@@ -181,5 +181,3 @@ class GenevaLetterPuzzleTest {
                 Clock.fixed(Instant.parse("2026-12-12T12:00:00Z"), ZoneOffset.UTC));
     }
 }
-
-
