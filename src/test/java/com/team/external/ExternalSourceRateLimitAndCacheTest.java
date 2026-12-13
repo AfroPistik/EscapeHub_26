@@ -58,19 +58,15 @@ class ExternalSourceRateLimitAndCacheTest {
                 () -> rateLimited.lookup(new ExternalQuery(ExternalQueryType.PERSON, "Alan Turing"))
         );
 
-        assertThrows(AssertionError.class, () -> {
-            // Έλεγχος ότι μετά την αναμονή επανέρχεται το permit
-            try {
-                Thread.sleep(120);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            ExternalResult next = rateLimited.lookup(new ExternalQuery(ExternalQueryType.PERSON, "Grace Hopper"));
-            assertNotNull(next);
-            if (upstream.calls().size() != 2) {
-                throw new AssertionError("Expected 2 upstream calls, got " + upstream.calls().size());
-            }
-        });
+        // Μετά την αναμονή επανέρχεται το permit και η κλήση περνά στο upstream
+        try {
+            Thread.sleep(150);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        ExternalResult next = rateLimited.lookup(new ExternalQuery(ExternalQueryType.PERSON, "Grace Hopper"));
+        assertNotNull(next);
+        assertEquals(2, upstream.calls().size());
     }
 
     @Test
@@ -217,7 +213,8 @@ class ExternalSourceRateLimitAndCacheTest {
         assertThrows(ExternalSourceException.class, () -> cachedSource.lookup(flakyQuery));
         assertNotNull(cachedSource.lookup(flakyQuery));
         assertNotNull(cachedSource.lookup(secondQuery));
-        assertEquals(2, calls.get());
+        // 3 κλήσεις στο upstream: flaky (σφάλμα, δεν αποθηκεύεται), flaky (επιτυχία), stable
+        assertEquals(3, calls.get());
         assertEquals(2L, cachedSource.estimatedSize());
 
         cachedSource.invalidateAll();
