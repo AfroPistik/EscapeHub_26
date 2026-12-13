@@ -142,7 +142,8 @@ class StandardMissionEngineTest {
         ApplyResult res = engine.apply(def, state, new InspectItem("ev-free"));
         assertThat(res).isInstanceOf(Applied.class);
 
-        assertThat(((Applied) res).newState().revealedEvidenceIds())
+      assertThat(((Applied) res).newState().revealedEvidenceIds())
+                .containsExactlyInAnyOrder("ev-init", "ev-free")
     }
 
     @Test
