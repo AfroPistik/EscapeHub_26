@@ -17,16 +17,15 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/afropistik/escapehub_26:latest
-    build: .
+    image: ghcr.io/afropistik/escapehub_26:${APP_VERSION:-latest}
     container_name: escapehub-app
     depends_on:
       db:
         condition: service_healthy
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/escapehub
-      SPRING_DATASOURCE_USERNAME: escapehub
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-escapehub_dev}
+      DB_URL: jdbc:postgresql://db:5432/escapehub
+      DB_USER: escapehub
+      DB_PASSWORD: ${DB_PASSWORD:-escapehub_dev}
     ports:
       - "8080:8080"
 
