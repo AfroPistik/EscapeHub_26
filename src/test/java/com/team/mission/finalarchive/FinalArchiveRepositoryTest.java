@@ -18,6 +18,15 @@ class FinalArchiveRepositoryTest {
     }
 
     @Test
+    void greekTextIsNotCorruptedByTheFileEncoding() {
+        FinalArchive archive = repository.forMission("villa-diodati").orElseThrow();
+
+        for (String value : new String[]{archive.title(), archive.text(), archive.victoryMessage()}) {
+            assertThat(value).containsPattern("\\p{IsGreek}").doesNotContain("\uFFFD");
+        }
+    }
+
+    @Test
     void unknownMissionHasNoArchive() {
         assertThat(repository.forMission("no-such-mission")).isEmpty();
     }
