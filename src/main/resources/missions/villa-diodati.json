@@ -20,6 +20,22 @@
       "sourceType": "wikidata",
       "externalQueryKey": "villa-diodati-lookup-1816",
       "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Η συνάντηση στη Γενεύη, το καλοκαίρι του 1816, επιβεβαιώθηκε."
+    },
+    {
+      "id": "evidence-book-no-cover",
+      "title": "Βιβλίο χωρίς εξώφυλλο",
+      "initiallyRevealed": true,
+      "sourceType": "document",
+      "externalQueryKey": null,
+      "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Ένα φθαρμένο βιβλίο στη βιβλιοθήκη της βίλας. Το εξώφυλλο λείπει· στην πρώτη σελίδα σώζεται μόνο ο υπότιτλος: «The Modern Prometheus»."
+    },
+    {
+      "id": "book",
+      "title": "Βιβλίο",
+      "initiallyRevealed": false,
+      "sourceType": "openlibrary",
+      "externalQueryKey": "book-prometheus",
+      "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Το βιβλίο αναγνωρίστηκε: συγγραφέας και χρονιά πρώτης έκδοσης επιβεβαιώθηκαν."
     }
   ],
   "stages": [
@@ -28,12 +44,25 @@
       "title": "Διαδρομή Επιστολής",
       "connectedStageIds": [],
       "requiredPuzzleIds": ["villa-diodati-lookup-1816"]
+    },
+    {
+      "id": "stage-book",
+      "title": "Διαδρομή Βιβλίου",
+      "connectedStageIds": [],
+      "requiredPuzzleIds": ["book-prometheus"]
     }
   ],
   "puzzles": [
     {
       "id": "villa-diodati-lookup-1816",
       "description": "Αναζητήστε τη Mary Shelley στο Wikidata. Ποιον παντρεύτηκε το 1816; Γράψτε το πλήρες όνομα στα αγγλικά.",
+      "solution": null,
+      "puzzleType": "external-lookup",
+      "prerequisitePuzzleIds": []
+    },
+    {
+      "id": "book-prometheus",
+      "description": "Το βιβλίο χωρίς εξώφυλλο έχει μόνο τον υπότιτλο «The Modern Prometheus». Βρείτε το στο Open Library: ποιος το έγραψε και ποια χρονιά εκδόθηκε πρώτη φορά; Γράψτε όνομα συγγραφέα και έτος, π.χ. «Όνομα Επώνυμο 1900».",
       "solution": null,
       "puzzleType": "external-lookup",
       "prerequisitePuzzleIds": []
@@ -45,8 +74,14 @@
       "id": "rule-reveal-geneva-1816",
       "targetEvidenceId": "geneva-1816",
       "conditionPuzzleId": "villa-diodati-lookup-1816"
+    },
+    {
+      "type": "REVEAL_WHEN",
+      "id": "rule-reveal-book",
+      "targetEvidenceId": "book",
+      "conditionPuzzleId": "book-prometheus"
     }
   ],
-  "initialUnlockedStageIds": ["stage-letter"],
-  "initialRevealedEvidenceIds": ["evidence-letter-1816"]
+  "initialUnlockedStageIds": ["stage-letter", "stage-book"],
+  "initialRevealedEvidenceIds": ["evidence-letter-1816", "evidence-book-no-cover"]
 }
