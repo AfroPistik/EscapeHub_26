@@ -13,6 +13,7 @@ import TeamDetailPage from '../pages/TeamDetailPage'
  */
 export const panels = [
     { id: 'teams', path: '/teams', title: 'Οι ομάδες μου', element: <MyTeamsPage />, nav: true },
+    // Το React Router δίνει προτεραιότητα στο στατικό /teams/join έναντι του /teams/:id.
     { id: 'team-join', path: '/teams/join', title: 'Ένταξη με κωδικό', element: <JoinTeamPage />, nav: true },
     { id: 'team-detail', path: '/teams/:id', title: 'Ομάδα', element: <TeamDetailPage /> },
     // Κατάλογος και αποστολή: προστίθενται στο Μέρος 2
