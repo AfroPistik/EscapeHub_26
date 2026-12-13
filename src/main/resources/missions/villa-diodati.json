@@ -22,7 +22,14 @@
       "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Η συνάντηση στη Γενεύη, το καλοκαίρι του 1816, επιβεβαιώθηκε."
     }
   ],
-  "stages": [],
+  "stages": [
+    {
+      "id": "stage-letter",
+      "title": "Διαδρομή Επιστολής",
+      "connectedStageIds": [],
+      "requiredPuzzleIds": ["villa-diodati-lookup-1816"]
+    }
+  ],
   "puzzles": [
     {
       "id": "villa-diodati-lookup-1816",
@@ -40,6 +47,6 @@
       "conditionPuzzleId": "villa-diodati-lookup-1816"
     }
   ],
-  "initialUnlockedStageIds": [],
+  "initialUnlockedStageIds": ["stage-letter"],
   "initialRevealedEvidenceIds": ["evidence-letter-1816"]
 }

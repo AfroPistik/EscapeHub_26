@@ -15,6 +15,7 @@ import com.team.mission.model.MissionDefinition;
 import com.team.mission.model.Puzzle;
 import com.team.mission.model.RevealWhen;
 import com.team.mission.model.Rule;
+import com.team.mission.model.Stage;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -45,6 +46,7 @@ class GenevaLetterPuzzleTest {
     private static final String PUZZLE_ID = "villa-diodati-lookup-1816";
     private static final String LETTER_ID = "evidence-letter-1816";
     private static final String FINDING_ID = "geneva-1816";
+    private static final String LETTER_STAGE_ID = "stage-letter";
 
     private final ObjectMapper mapper = JsonMapper.builder().build();
     private final StandardMissionEngine engine = new StandardMissionEngine();
@@ -72,6 +74,17 @@ class GenevaLetterPuzzleTest {
 
         assertThat(state.revealedEvidenceIds()).contains(LETTER_ID).doesNotContain(FINDING_ID);
         assertThat(evidence(definition(), LETTER_ID).title()).isEqualTo("Επιστολή 1816");
+    }
+
+    @Test
+    void letterRouteIsUnlockedFromTheStartAndContainsThePuzzle() {
+        MissionDefinition definition = definition();
+
+        assertThat(engine.initialState(definition).unlockedStageIds()).contains(LETTER_STAGE_ID);
+        assertThat(definition.stages())
+                .filteredOn(stage -> stage.id().equals(LETTER_STAGE_ID))
+                .singleElement()
+                .satisfies(stage -> assertThat(stage.requiredPuzzleIds()).containsExactly(PUZZLE_ID));
     }
 
     @Test
@@ -153,7 +166,7 @@ class GenevaLetterPuzzleTest {
                 root.path("title").asString(),
                 root.path("description").asString(),
                 mapper.convertValue(root.path("evidences"), new TypeReference<Set<Evidence>>() { }),
-                Set.of(),
+                mapper.convertValue(root.path("stages"), new TypeReference<Set<Stage>>() { }),
                 mapper.convertValue(root.path("puzzles"), new TypeReference<Set<Puzzle>>() { }),
                 rules,
                 mapper.convertValue(root.path("initialUnlockedStageIds"), new TypeReference<Set<String>>() { }),

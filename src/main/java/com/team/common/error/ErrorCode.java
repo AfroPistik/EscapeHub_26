@@ -1,4 +1,3 @@
-
 package com.team.common.error;
 
 public enum ErrorCode {
@@ -23,5 +22,10 @@ public enum ErrorCode {
     INVALID_INVITE_CODE,
     ALREADY_MEMBER,
     OWNER_CANNOT_LEAVE,
-    OWNER_CANNOT_REMOVE_SELF
+    OWNER_CANNOT_REMOVE_SELF,
+
+    // journal
+    EVIDENCE_NOT_REVEALED,
+    EVIDENCE_ALREADY_IN_JOURNAL,
+    SESSION_NOT_ACTIVE
 }
