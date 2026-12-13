@@ -28,14 +28,16 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** Πορτρέτο: τα δεδομένα του γρίφου και η λύση του με stub, χωρίς κλήση στο Wikidata. */
+/** E7-S2 «Διαδρομή Πορτρέτου»: τα δεδομένα από την αποστολή και η λύση από snapshot, χωρίς κλήση στο Wikidata. */
 class PortraitPuzzleTest {
 
-    private static final String PUZZLES = "/puzzles/portrait-puzzles.json";
+    private static final String MISSION = "/missions/villa-diodati.json";
+    private static final String PORTRAIT_STAGE_ID = "stage-portrait";
     private static final String SNAPSHOT = "/snapshots/portrait-spouse.json";
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -64,12 +66,32 @@ class PortraitPuzzleTest {
 
         assertThat(puzzle(definition, "portrait-identify").solution()).isEqualTo(person.label());
         assertThat(person.values("spouse"))
-                .containsExactly(puzzle(definition, "portrait-spouse").solution());
+                .containsExactly(puzzle(withSpouseFromSnapshot(definition), "portrait-spouse").solution());
+    }
+
+    @Test
+    void spouseSolutionIsNotStoredInTheMissionData() throws IOException {
+        Puzzle spouse = puzzle(definition(), "portrait-spouse");
+
+        assertThat(spouse.solution()).isNull();
+        assertThat(spouse.puzzleType()).isEqualTo("external-lookup");
+    }
+
+    @Test
+    void portraitRouteIsUnlockedFromTheStartAndContainsBothPuzzles() throws IOException {
+        MissionDefinition definition = definition();
+
+        assertThat(engine.initialState(definition).unlockedStageIds()).contains(PORTRAIT_STAGE_ID);
+        assertThat(definition.stages())
+                .filteredOn(stage -> stage.id().equals(PORTRAIT_STAGE_ID))
+                .singleElement()
+                .satisfies(stage -> assertThat(stage.requiredPuzzleIds())
+                        .containsExactlyInAnyOrder("portrait-identify", "portrait-spouse"));
     }
 
     @Test
     void solvingBothPuzzlesRevealsThePerson() throws IOException {
-        MissionDefinition definition = definition();
+        MissionDefinition definition = withSpouseFromSnapshot(definition());
         MissionState state = engine.initialState(definition);
 
         state = solve(definition, state, "portrait-identify", "mary shelley");
@@ -81,7 +103,7 @@ class PortraitPuzzleTest {
 
     @Test
     void parentNamesAreNotAcceptedAsTheSpouse() throws IOException {
-        MissionDefinition definition = definition();
+        MissionDefinition definition = withSpouseFromSnapshot(definition());
         MissionState state = solve(definition, engine.initialState(definition),
                 "portrait-identify", "Mary Shelley");
 
@@ -96,7 +118,7 @@ class PortraitPuzzleTest {
 
     @Test
     void spouseCannotBeAnsweredBeforeThePersonIsIdentified() throws IOException {
-        MissionDefinition definition = definition();
+        MissionDefinition definition = withSpouseFromSnapshot(definition());
 
         ApplyResult result = engine.apply(definition, engine.initialState(definition),
                 new SubmitAnswer("portrait-spouse", "Percy Bysshe Shelley"));
@@ -107,7 +129,8 @@ class PortraitPuzzleTest {
 
     @Test
     void puzzlesDoNotDependOnTellingFatherFromMother() throws IOException {
-        for (Puzzle puzzle : definition().puzzles()) {
+        for (Puzzle puzzle : List.of(puzzle(definition(), "portrait-identify"),
+                puzzle(definition(), "portrait-spouse"))) {
             assertThat(puzzle.description().toLowerCase())
                     .doesNotContain("πατέρ", "μητέρ", "father", "mother");
         }
@@ -129,35 +152,54 @@ class PortraitPuzzleTest {
         return ((Applied) result).newState();
     }
 
+    /** Η λύση του portrait-spouse έρχεται από το snapshot (ιδιότητα spouse), όχι από τα δεδομένα της αποστολής. */
+    private MissionDefinition withSpouseFromSnapshot(MissionDefinition d) throws IOException {
+        String spouse = snapshotPerson().values("spouse").get(0);
+        Set<Puzzle> puzzles = d.puzzles().stream()
+                .map(p -> p.id().equals("portrait-spouse")
+                        ? new Puzzle(p.id(), p.description(), spouse, p.puzzleType(), p.prerequisitePuzzleIds())
+                        : p)
+                .collect(Collectors.toSet());
+        return new MissionDefinition(d.id(), d.title(), d.description(), d.evidences(), d.stages(),
+                puzzles, d.rules(), d.initialUnlockedStageIds(), d.initialRevealedEvidenceIds());
+    }
+
+    /** Διαβάζει την αποστολή. Οι κανόνες φτιάχνονται με το χέρι, γιατί το Rule είναι interface. */
     private MissionDefinition definition() throws IOException {
-        JsonNode root = read(PUZZLES);
+        JsonNode root = read(MISSION);
 
         Set<Evidence> evidences = new LinkedHashSet<>();
-        Set<String> initiallyRevealed = new LinkedHashSet<>();
         for (JsonNode node : root.path("evidences")) {
-            Evidence evidence = mapper.treeToValue(node, Evidence.class);
-            evidences.add(evidence);
-            if (evidence.initiallyRevealed()) {
-                initiallyRevealed.add(evidence.id());
-            }
+            evidences.add(mapper.treeToValue(node, Evidence.class));
         }
-
+        Set<Stage> stages = new LinkedHashSet<>();
+        for (JsonNode node : root.path("stages")) {
+            stages.add(mapper.treeToValue(node, Stage.class));
+        }
         Set<Puzzle> puzzles = new LinkedHashSet<>();
-        Set<String> puzzleIds = new LinkedHashSet<>();
         for (JsonNode node : root.path("puzzles")) {
-            Puzzle puzzle = mapper.treeToValue(node, Puzzle.class);
-            puzzles.add(puzzle);
-            puzzleIds.add(puzzle.id());
+            puzzles.add(mapper.treeToValue(node, Puzzle.class));
         }
-
         Set<Rule> rules = new LinkedHashSet<>();
-        for (JsonNode node : root.path("revealRules")) {
-            rules.add(mapper.treeToValue(node, RevealWhen.class));
+        for (JsonNode node : root.path("rules")) {
+            assertThat(node.path("type").asString()).isEqualTo("REVEAL_WHEN");
+            rules.add(new RevealWhen(node.path("id").asString(),
+                    node.path("targetEvidenceId").asString(),
+                    node.path("conditionPuzzleId").asString()));
         }
 
-        Stage stage = new Stage("stage-portrait", "Πορτρέτο", Set.of(), puzzleIds);
-        return new MissionDefinition(root.path("missionId").asString(), "Villa Diodati", "",
-                evidences, Set.of(stage), puzzles, rules, Set.of(stage.id()), initiallyRevealed);
+        return new MissionDefinition(root.path("id").asString(), root.path("title").asString(),
+                root.path("description").asString(), evidences, stages, puzzles, rules,
+                strings(root.path("initialUnlockedStageIds")),
+                strings(root.path("initialRevealedEvidenceIds")));
+    }
+
+    private static Set<String> strings(JsonNode array) {
+        Set<String> values = new LinkedHashSet<>();
+        for (JsonNode value : array) {
+            values.add(value.asString());
+        }
+        return values;
     }
 
     private ExternalEntity snapshotPerson() throws IOException {
