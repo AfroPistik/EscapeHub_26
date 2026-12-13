@@ -5,7 +5,6 @@ export class ApiError extends Error {
         super(friendlyMessage(status, body))
         this.status = status
         this.code = body?.code
-        this.serverMessage = body?.message
         this.fieldErrors = body?.fieldErrors || {}
     }
 }

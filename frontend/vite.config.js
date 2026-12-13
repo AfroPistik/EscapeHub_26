@@ -7,7 +7,7 @@ import react from '@vitejs/plugin-react'
 // Το commit hash από το git. Αν δεν υπάρχει git (π.χ. μέσα σε Docker), δες τη μεταβλητή COMMIT_HASH.
 function gitHash() {
   try {
-    return execSync('git rev-parse --short HEAD').toString().trim()
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
   } catch {
     return 'unknown'
   }
