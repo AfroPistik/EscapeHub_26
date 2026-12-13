@@ -14,7 +14,7 @@
       "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Γενεύη, καλοκαίρι 1816. Η νεαρή Mary βρίσκεται εδώ, στη συντροφιά της Villa Diodati. Δεν φέρει ακόμη το όνομα του άνδρα που θα παντρευτεί πριν βγει ο χρόνος."
     },
     {
-      "id": "evidence-geneva-1816",
+      "id": "geneva-1816",
       "title": "Γενεύη 1816",
       "initiallyRevealed": false,
       "sourceType": "wikidata",
@@ -22,7 +22,14 @@
       "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Η συνάντηση στη Γενεύη, το καλοκαίρι του 1816, επιβεβαιώθηκε."
     }
   ],
-  "stages": [],
+  "stages": [
+    {
+      "id": "stage-letter",
+      "title": "Διαδρομή Επιστολής",
+      "connectedStageIds": [],
+      "requiredPuzzleIds": ["villa-diodati-lookup-1816"]
+    }
+  ],
   "puzzles": [
     {
       "id": "villa-diodati-lookup-1816",
@@ -36,10 +43,10 @@
     {
       "type": "REVEAL_WHEN",
       "id": "rule-reveal-geneva-1816",
-      "targetEvidenceId": "evidence-geneva-1816",
+      "targetEvidenceId": "geneva-1816",
       "conditionPuzzleId": "villa-diodati-lookup-1816"
     }
   ],
-  "initialUnlockedStageIds": [],
+  "initialUnlockedStageIds": ["stage-letter"],
   "initialRevealedEvidenceIds": ["evidence-letter-1816"]
 }
