@@ -31,7 +31,7 @@ Sprint 1: εγγραφή και είσοδος χρηστών, δημιουργ�
 ### Τοπική εκτέλεση
 
 1. Λήψη του project: `git clone https://github.com/AfroPistik/EscapeHub_26.git`
-2. Εκκίνηση βάσης: `docker compose up -d`
+2. Εκκίνηση βάσης: `docker compose up -d db`
 3. Εκκίνηση εφαρμογής: `./mvnw spring-boot:run` (Windows: `.\mvnw.cmd spring-boot:run`)
 4. Έλεγχος: http://localhost:8080/actuator/health. Πρέπει να δεις `{"status":"UP"}`.
 
@@ -39,6 +39,24 @@ Sprint 1: εγγραφή και είσοδος χρηστών, δημιουργ�
 
 Η σύνδεση με τη βάση ρυθμίζεται με τις μεταβλητές περιβάλλοντος `DB_URL`, `DB_USER`, `DB_PASSWORD`.
 Οι προεπιλεγμένες τιμές είναι μόνο για τοπική ανάπτυξη.
+
+### Εκτέλεση με Docker image
+
+Σε κάθε tag `vX.Y.Z` δημοσιεύεται στο GHCR το image της εφαρμογής (μόνο το backend) με το ίδιο version tag, και το `docker compose up` τρέχει την εφαρμογή μαζί με την PostgreSQL, χωρίς JDK ή Maven.
+
+Linux/macOS:
+```
+APP_VERSION=0.3.0 docker compose up
+```
+
+Windows PowerShell:
+```
+$env:APP_VERSION="0.3.0"; docker compose up
+```
+
+Χωρίς `APP_VERSION` χρησιμοποιείται το tag `latest`. Έλεγχος: http://localhost:8080/actuator/health (`{"status":"UP"}`).
+
+Η βάση ρυθμίζεται με τις `DB_URL`, `DB_USER`, `DB_PASSWORD`. Οι προεπιλογές είναι μόνο για ανάπτυξη. Αν το image δεν κατεβαίνει με `unauthorized`, το package δεν είναι δημόσιο και χρειάζεται `docker login ghcr.io`. Για τοπικό build του image: `docker build -t ghcr.io/afropistik/escapehub_26:latest .`
 
 ### Tests
 

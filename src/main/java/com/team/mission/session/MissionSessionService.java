@@ -4,6 +4,8 @@ import com.team.common.error.ConflictException;
 import com.team.common.error.ErrorCode;
 import com.team.common.error.ForbiddenException;
 import com.team.common.error.NotFoundException;
+import com.team.mission.api.MissionDefinitionProvider;
+import com.team.mission.api.MissionEngine;
 import com.team.mission.catalog.MissionCatalog;
 import com.team.team.TeamMember;
 import com.team.team.TeamMemberRepository;
@@ -28,17 +30,23 @@ public class MissionSessionService {
     private final TeamMemberRepository teamMemberRepository;
     private final MissionSessionRepository missionSessionRepository;
     private final CurrentUserService currentUserService;
+    private final MissionDefinitionProvider definitionProvider;
+    private final MissionEngine engine;
 
     public MissionSessionService(MissionCatalog missionCatalog,
                                  TeamRepository teamRepository,
                                  TeamMemberRepository teamMemberRepository,
                                  MissionSessionRepository missionSessionRepository,
-                                 CurrentUserService currentUserService) {
+                                 CurrentUserService currentUserService,
+                                 MissionDefinitionProvider definitionProvider,
+                                 MissionEngine engine) {
         this.missionCatalog = missionCatalog;
         this.teamRepository = teamRepository;
         this.teamMemberRepository = teamMemberRepository;
         this.missionSessionRepository = missionSessionRepository;
         this.currentUserService = currentUserService;
+        this.definitionProvider = definitionProvider;
+        this.engine = engine;
     }
 
     @Transactional
@@ -70,6 +78,10 @@ public class MissionSessionService {
         session.setMissionId(missionId);
         session.setStatus(MissionSessionStatus.ACTIVE);
         session.setStartedBy(userId);
+        // Αρχική πρόοδος από τον ορισμό της αποστολής (αν υπάρχει ήδη ορισμός).
+        definitionProvider.findById(missionId)
+                .map(engine::initialState)
+                .ifPresent(session::updateProgress);
 
         try {
             return new StartResult(MissionSessionResponse.from(missionSessionRepository.saveAndFlush(session)), true);
