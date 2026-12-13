@@ -84,21 +84,17 @@ class StandardMissionEngineTest {
         var def = sampleDefinition();
         var state = engine.initialState(def);
 
-        // Άγνωστος γρίφος
         assertRejected(engine.apply(def, state, new SubmitAnswer("unknown", "1610")),
                 RejectionReason.PUZZLE_NOT_FOUND);
 
-        // Λύση p2 χωρίς προαπαιτούμενο p1
         assertRejected(engine.apply(def, state, new SubmitAnswer("p2", "BYRON")),
                 RejectionReason.PREREQUISITE_NOT_SOLVED);
 
-        // Λάθος απάντηση & null απάντηση
         assertRejected(engine.apply(def, state, new SubmitAnswer("p1", "9999")),
                 RejectionReason.INCORRECT_ANSWER);
         assertRejected(engine.apply(def, state, new SubmitAnswer("p1", null)),
                 RejectionReason.INCORRECT_ANSWER);
 
-        // Σωστή απάντηση με κενά & πεζά/κεφαλαία -> ξεκλειδώνει ev-locked & stage-2
         assertThat(engine.canPerform(def, state, new SubmitAnswer("p1", " 1610 "))).isTrue();
         ApplyResult res = engine.apply(def, state, new SubmitAnswer("p1", " 1610 "));
         assertThat(res).isInstanceOf(Applied.class);
@@ -106,17 +102,14 @@ class StandardMissionEngineTest {
         assertThat(next.solvedPuzzleIds()).containsExactly("p1");
         assertThat(next.revealedEvidenceIds()).containsExactlyInAnyOrder("ev-init", "ev-locked");
         assertThat(next.unlockedStageIds()).containsExactlyInAnyOrder("stage-1", "stage-2");
-    
-        // Ήδη λυμένος γρίφος
+
         assertRejected(engine.apply(def, next, new SubmitAnswer("p1", "1610")),
                 RejectionReason.PUZZLE_ALREADY_SOLVED);
 
-        // Γρίφος σε κλειδωμένο στάδιο (p1 λυμένος, αλλά stage-2 κλειδωμένο)
         var lockedStageState = new MissionState(Set.of("ev-init"), Set.of("stage-1"), Set.of("p1"), Status.ACTIVE);
         assertRejected(engine.apply(def, lockedStageState, new SubmitAnswer("p2", "BYRON")),
                 RejectionReason.STAGE_LOCKED);
 
-        // Ανεξάρτητος γρίφος χωρίς στάδιο (owningStageIds empty)
         ApplyResult orphanRes = engine.apply(def, state, new SubmitAnswer("p-orphan", "free"));
         assertThat(orphanRes).isInstanceOf(Applied.class);
     }
@@ -126,24 +119,18 @@ class StandardMissionEngineTest {
         var def = sampleDefinition();
         var state = engine.initialState(def);
 
-        // Ανύπαρκτο στοιχείο
         assertRejected(engine.apply(def, state, new InspectItem("ev-missing")),
                 RejectionReason.EVIDENCE_NOT_FOUND);
 
-        // Ήδη αποκαλυμμένο
         assertRejected(engine.apply(def, state, new InspectItem("ev-init")),
                 RejectionReason.ALREADY_REVEALED);
 
-        // Κλειδωμένο από άλυτο γρίφο (RevealWhen)
         assertRejected(engine.apply(def, state, new InspectItem("ev-locked")),
                 RejectionReason.EVIDENCE_LOCKED);
 
-        // Επιτυχές inspect ελεύθερου στοιχείου
         ApplyResult res = engine.apply(def, state, new InspectItem("ev-free"));
         assertThat(res).isInstanceOf(Applied.class);
-
-      assertThat(((Applied) res).newState().revealedEvidenceIds())
-                .containsExactlyInAnyOrder("ev-init", "ev-free")
+        assertThat(((Applied) res).newState().revealedEvidenceIds()).containsExactlyInAnyOrder("ev-init", "ev-free");
     }
 
     @Test
@@ -151,15 +138,12 @@ class StandardMissionEngineTest {
         var def = sampleDefinition();
         var state = engine.initialState(def);
 
-        // Λιγότερα από 2 στοιχεία
         assertRejected(engine.apply(def, state, new CombineEvidence(Set.of("ev-init"))),
                 RejectionReason.INSUFFICIENT_EVIDENCE);
 
-        // Μη αποκαλυμμένο στοιχείο
         assertRejected(engine.apply(def, state, new CombineEvidence(Set.of("ev-init", "ev-free"))),
                 RejectionReason.EVIDENCE_NOT_REVEALED);
 
-        // Αποκάλυψη ev-free και ev-extra
         var stateWithRevealed = new MissionState(
                 Set.of("ev-init", "ev-free", "ev-extra"),
                 Set.of("stage-1"),
@@ -167,17 +151,14 @@ class StandardMissionEngineTest {
                 Status.ACTIVE
         );
 
-        // Άκυρος συνδυασμός (δεν ταιριάζει κανένας κανόνας)
         assertRejected(engine.apply(def, stateWithRevealed, new CombineEvidence(Set.of("ev-init", "ev-extra"))),
                 RejectionReason.INVALID_COMBINATION);
 
-        // Έγκυρος συνδυασμός -> ξεκλειδώνει stage-3
         ApplyResult combined = engine.apply(def, stateWithRevealed, new CombineEvidence(Set.of("ev-init", "ev-free")));
         assertThat(combined).isInstanceOf(Applied.class);
         MissionState afterCombine = ((Applied) combined).newState();
         assertThat(afterCombine.unlockedStageIds()).containsExactlyInAnyOrder("stage-1", "stage-3");
 
-        // Επανάληψη συνδυασμού όταν το στάδιο είναι ήδη ξεκλείδωτο
         assertRejected(engine.apply(def, afterCombine, new CombineEvidence(Set.of("ev-init", "ev-free"))),
                 RejectionReason.STAGE_ALREADY_UNLOCKED);
     }
