@@ -171,6 +171,73 @@ components:
             type: string
 
 
+    AnswerRequest:
+      type: object
+      required:
+        - puzzleId
+        - answer
+      properties:
+        puzzleId:
+          type: string
+          example: p-letter
+        answer:
+          type: string
+          example: "1816"
+
+    InspectRequest:
+      type: object
+      required:
+        - itemId
+      properties:
+        itemId:
+          type: string
+          example: item-desk
+
+    CombineRequest:
+      type: object
+      required:
+        - evidenceIds
+      properties:
+        evidenceIds:
+          type: array
+          minItems: 1
+          items:
+            type: string
+          example: [ev-letter, ev-map]
+
+    ActionRejectedResponse:
+      type: object
+      description: The mission engine rejected the action; the session state did not change. Clients must rely on code, not message. No other fields (e.g. remaining attempts, hints) are returned.
+      required:
+        - code
+        - message
+        - timestamp
+      properties:
+        code:
+          type: string
+          enum:
+            - INVALID_INPUT
+            - MISSION_NOT_ACTIVE
+            - UNSUPPORTED_ACTION
+            - PUZZLE_NOT_FOUND
+            - PUZZLE_ALREADY_SOLVED
+            - PREREQUISITE_NOT_SOLVED
+            - STAGE_LOCKED
+            - INCORRECT_ANSWER
+            - EVIDENCE_NOT_FOUND
+            - EVIDENCE_LOCKED
+            - ALREADY_REVEALED
+            - INSUFFICIENT_EVIDENCE
+            - EVIDENCE_NOT_REVEALED
+            - INVALID_COMBINATION
+            - STAGE_ALREADY_UNLOCKED
+          description: Rejection code of the mission engine (RejectionReason.java)
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
     TeamResponse:
       type: object
       properties:
@@ -473,6 +540,213 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /sessions/{id}/answers:
+    post:
+      summary: Submit an answer to a puzzle
+      description: "Required access: Member of the session's team. The action is applied by the mission engine; a rejected action does not change the session state."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerRequest'
+      responses:
+        '200':
+          description: Action applied; the session with its new progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetailsResponse'
+        '400':
+          description: Validation error (VALIDATION_ERROR) or invalid action (INVALID_INPUT, UNSUPPORTED_ACTION)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not a member of the session's team (NOT_A_MEMBER) or locked by the rules (STAGE_LOCKED, PREREQUISITE_NOT_SOLVED)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '404':
+          description: Session or mission definition not found (NOT_FOUND), or unknown puzzle (PUZZLE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '409':
+          description: The session is already completed (CONFLICT), or puzzle already solved (PUZZLE_ALREADY_SOLVED, MISSION_NOT_ACTIVE)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '422':
+          description: Wrong answer (INCORRECT_ANSWER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionRejectedResponse'
+
+  /sessions/{id}/inspect:
+    post:
+      summary: Inspect an item to reveal evidence
+      description: "Required access: Member of the session's team. The action is applied by the mission engine; a rejected action does not change the session state."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InspectRequest'
+      responses:
+        '200':
+          description: Action applied; the session with its new progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetailsResponse'
+        '400':
+          description: Validation error (VALIDATION_ERROR) or invalid action (INVALID_INPUT, UNSUPPORTED_ACTION)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not a member of the session's team (NOT_A_MEMBER) or locked by the rules (EVIDENCE_LOCKED, STAGE_LOCKED)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '404':
+          description: Session or mission definition not found (NOT_FOUND), or unknown item (EVIDENCE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '409':
+          description: The session is already completed (CONFLICT), or evidence already revealed (ALREADY_REVEALED, MISSION_NOT_ACTIVE)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+
+  /sessions/{id}/combine:
+    post:
+      summary: Combine revealed evidence to unlock a stage
+      description: "Required access: Member of the session's team. The action is applied by the mission engine; a rejected action does not change the session state."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CombineRequest'
+      responses:
+        '200':
+          description: Action applied; the session with its new progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetailsResponse'
+        '400':
+          description: Validation error (VALIDATION_ERROR) or invalid action (INVALID_INPUT, UNSUPPORTED_ACTION)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not a member of the session's team (NOT_A_MEMBER) or locked by the rules (EVIDENCE_NOT_REVEALED, INSUFFICIENT_EVIDENCE)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '404':
+          description: Session or mission definition not found (NOT_FOUND), or unknown evidence (EVIDENCE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '409':
+          description: The session is already completed (CONFLICT), or stage already unlocked (STAGE_ALREADY_UNLOCKED, MISSION_NOT_ACTIVE)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '422':
+          description: Evidence that do not combine (INVALID_COMBINATION)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionRejectedResponse'
 
   /teams:
     post:
