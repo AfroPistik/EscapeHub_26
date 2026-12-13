@@ -93,6 +93,22 @@ class MissionSessionProgressIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void stateOf_returnsSavedState() throws Exception {
+        MissionSession saved = newActiveSession();
+        MissionState progress = new MissionState(
+                Set.of("ev-letter"), Set.of("stage-letter"), Set.of("p-letter"), Status.ACTIVE);
+        saved.updateProgress(progress);
+        repository.saveAndFlush(saved);
+
+        assertEquals(progress, sessionStateReader.stateOf(saved.getId()));
+    }
+
+    @Test
+    void stateOf_unknownSession_throwsNotFound() {
+        assertThrows(NotFoundException.class, () -> sessionStateReader.stateOf(999_999L));
+    }
+
+    @Test
     void snapshotOf_unknownSession_throwsNotFound() {
         assertThrows(NotFoundException.class, () -> sessionStateReader.snapshotOf(999_999L));
     }
