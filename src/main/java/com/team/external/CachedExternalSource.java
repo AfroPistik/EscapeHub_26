@@ -10,7 +10,7 @@ import java.util.Objects;
 /**
  * Decorator που αποθηκεύει σε Caffeine cache τα αποτελέσματα ενός {@link ExternalSource}.
  */
-public class CachedExternalSource implements ExternalSource {
+public final class CachedExternalSource implements ExternalSource {
 
     private final ExternalSource delegate;
     private final Cache<CacheKey, ExternalResult> cache;
