@@ -13,20 +13,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-
 /**
  * E6-S2 T2: αναζήτηση του παίκτη σε εξωτερική πηγή (Wikidata, Open Library) για να λύσει
  * έναν γρίφο external-lookup. Μόνο τα μέλη της ομάδας της session έχουν πρόσβαση.
  * Η απάντηση του γρίφου δεν ελέγχεται εδώ· υποβάλλεται στο {@code /api/sessions/{id}/answers}.
  */
 
-
 @RestController
+    
 @RequestMapping("/api/sessions/{id}/lookup")
 class LookupController {
 
     static final int MAX_TERM_LENGTH = 200;
-  
 
     private final SessionAccessService sessionAccessService;
     private final ExternalSourceRegistry sources;
@@ -37,11 +35,20 @@ class LookupController {
     }
 
     @GetMapping
+    
     LookupResponse lookup(@PathVariable("id") long sessionId,
-                          @RequestParam("source") String source,
-                          @RequestParam("type") ExternalQueryType type,
-                          @RequestParam("term") String term) {
-        sessionAccessService.requireMemberAccess(sessionId); // 404 / 403
+                          @RequestParam(value = "source", required = false) String source,
+                          @RequestParam(value = "type", required = false) ExternalQueryType type,
+                          @RequestParam(value = "term", required = false) String term) {
+        // Πρώτα η πρόσβαση (404 / 403), μετά οι παράμετροι, όπως στα υπόλοιπα endpoints των sessions.
+        
+        sessionAccessService.requireMemberAccess(sessionId);
+        if (source == null || source.isBlank()) {
+            throw new ValidationException("Parameter 'source' is required");
+        }
+        if (type == null) {
+            throw new ValidationException("Parameter 'type' is required");
+        }
         String cleanTerm = term == null ? "" : term.strip();
         if (cleanTerm.isEmpty()) {
             throw new ValidationException("Parameter 'term' must not be blank");
