@@ -27,7 +27,6 @@ public enum ErrorCode {
     OWNER_CANNOT_REMOVE_SELF,
 
     // external sources
-    EXTERNAL_SERVICE_UNAVAILABLE,
     EXTERNAL_BAD_GATEWAY,
     // journal
     EVIDENCE_NOT_REVEALED,
