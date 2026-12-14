@@ -44,18 +44,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ExternalSourceException.class)
     public ResponseEntity<ErrorResponse> handleExternalSource(ExternalSourceException e) {
         String friendlyMessage = ExternalSourceMessages.friendlyMessage(e.kind());
-        if (e.kind() == ExternalSourceException.Kind.RATE_LIMITED) {
-            log.warn("External source rate limited: kind={}", e.kind());
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(ErrorResponse.of(ErrorCode.RATE_LIMIT_EXCEEDED, friendlyMessage));
-        }
-        log.warn("External source failure: kind={}", e.kind(), e);
         return switch (e.kind()) {
-            case RATE_LIMITED -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(ErrorResponse.of(ErrorCode.RATE_LIMIT_EXCEEDED, friendlyMessage));
-            case TIMEOUT, UPSTREAM_ERROR, INVALID_RESPONSE, UNKNOWN_SOURCE ->
-                    ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                            .body(ErrorResponse.of(ErrorCode.EXTERNAL_SERVICE_UNAVAILABLE, friendlyMessage));
+            case RATE_LIMITED -> {
+                log.warn("External source rate limited: {}", e.getMessage());
+                yield ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .body(ErrorResponse.of(ErrorCode.RATE_LIMIT_EXCEEDED, friendlyMessage));
+            }
+            case TIMEOUT, UPSTREAM_ERROR, INVALID_RESPONSE, UNKNOWN_SOURCE -> {
+                log.warn("External source failure: kind={}", e.kind(), e);
+                yield ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                        .body(ErrorResponse.of(ErrorCode.EXTERNAL_SERVICE_UNAVAILABLE, friendlyMessage));
+            }
         };
     }
 
