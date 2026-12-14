@@ -1,6 +1,7 @@
-
 package com.team.common.error;
 
+import com.team.external.ExternalSourceException;
+import com.team.external.ExternalSourceMessages;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -38,6 +39,23 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ValidationException.class)
     public ResponseEntity<ErrorResponse> handleValidation(ValidationException e) {
         return build(HttpStatus.BAD_REQUEST, e);
+    }
+
+    @ExceptionHandler(ExternalSourceException.class)
+    public ResponseEntity<ErrorResponse> handleExternalSource(ExternalSourceException e) {
+        String friendlyMessage = ExternalSourceMessages.friendlyMessage(e.kind());
+        return switch (e.kind()) {
+            case RATE_LIMITED -> {
+                log.warn("External source rate limited: {}", e.getMessage());
+                yield ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .body(ErrorResponse.of(ErrorCode.RATE_LIMIT_EXCEEDED, friendlyMessage));
+            }
+            case TIMEOUT, UPSTREAM_ERROR, INVALID_RESPONSE, UNKNOWN_SOURCE -> {
+                log.warn("External source failure: kind={}", e.kind(), e);
+                yield ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                        .body(ErrorResponse.of(ErrorCode.EXTERNAL_SERVICE_UNAVAILABLE, friendlyMessage));
+            }
+        };
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

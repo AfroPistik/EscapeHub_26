@@ -1,4 +1,3 @@
-
 package com.team.common.error;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -6,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.team.external.ExternalSourceException;
+import com.team.external.ExternalSourceMessages;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.Assertions;
@@ -92,7 +93,7 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
-    
+
     @Test
     void methodNotAllowedGives405() throws Exception {
         mvc.perform(get("/t/bean"))
@@ -100,7 +101,32 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
                 .andExpect(jsonPath("$.timestamp").exists());
     }
-    
+
+    @Test
+    void rateLimitedExternalSourceGives503WithFriendlyMessage() throws Exception {
+        mvc.perform(get("/t/external/rate-limited"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("RATE_LIMIT_EXCEEDED"))
+                .andExpect(jsonPath("$.message").value(
+                        ExternalSourceMessages.friendlyMessage(ExternalSourceException.Kind.RATE_LIMITED)))
+                .andExpect(jsonPath("$.timestamp").exists());
+    }
+
+    @Test
+    void upstreamExternalSourceFailuresGive502WithFriendlyMessage() throws Exception {
+        for (String path : new String[] {
+                "/t/external/timeout",
+                "/t/external/upstream-error",
+                "/t/external/invalid-response",
+                "/t/external/unknown-source"
+        }) {
+            mvc.perform(get(path))
+                    .andExpect(status().isBadGateway())
+                    .andExpect(jsonPath("$.code").value("EXTERNAL_SERVICE_UNAVAILABLE"))
+                    .andExpect(jsonPath("$.message").exists())
+                    .andExpect(jsonPath("$.timestamp").exists());
+        }
+    }
 
     @Test
     void unexpectedErrorGives500WithoutLeakingDetails() throws Exception {
@@ -146,8 +172,36 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/typed/{id}")
         void typed(@PathVariable Long id) { }
 
+        @GetMapping("/external/rate-limited")
+        void externalRateLimited() {
+            throw new ExternalSourceException(
+                    ExternalSourceException.Kind.RATE_LIMITED, "Rate limit exceeded");
+        }
 
-        
+        @GetMapping("/external/timeout")
+        void externalTimeout() {
+            throw new ExternalSourceException(
+                    ExternalSourceException.Kind.TIMEOUT, "Timeout");
+        }
+
+        @GetMapping("/external/upstream-error")
+        void externalUpstreamError() {
+            throw new ExternalSourceException(
+                    ExternalSourceException.Kind.UPSTREAM_ERROR, "Upstream error");
+        }
+
+        @GetMapping("/external/invalid-response")
+        void externalInvalidResponse() {
+            throw new ExternalSourceException(
+                    ExternalSourceException.Kind.INVALID_RESPONSE, "Invalid response");
+        }
+
+        @GetMapping("/external/unknown-source")
+        void externalUnknownSource() {
+            throw new ExternalSourceException(
+                    ExternalSourceException.Kind.UNKNOWN_SOURCE, "Unknown source");
+        }
+
         @GetMapping("/boom")
         void boom() {
             throw new IllegalStateException("secret db password");
