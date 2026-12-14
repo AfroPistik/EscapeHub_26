@@ -67,7 +67,7 @@ public ResponseEntity<ErrorResponse> handleExternalSource(ExternalSourceExceptio
         case UNKNOWN_SOURCE ->
                 ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                         .body(ErrorResponse.of(
-                                ErrorCode.EXTERNAL_INTERNAL_SERVER_ERROR, friendlyMessage));
+                                ErrorCode.INTERNAL_SERVER_ERROR, friendlyMessage));
     };
 }
 
