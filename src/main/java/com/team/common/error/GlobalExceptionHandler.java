@@ -42,14 +42,28 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ExternalSourceException.class)
     public ResponseEntity<ErrorResponse> handleExternalSource(ExternalSourceException e) {
-        log.warn("External source error [{}]: {}", e.kind(), e.getMessage());
         return switch (e.kind()) {
-            case TIMEOUT, RATE_LIMITED -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(ErrorResponse.of(ErrorCode.EXTERNAL_SERVICE_UNAVAILABLE, "External service temporarily unavailable"));
-            case UPSTREAM_ERROR, INVALID_RESPONSE -> ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                    .body(ErrorResponse.of(ErrorCode.EXTERNAL_BAD_GATEWAY, "Invalid response from external source"));
-            case UNKNOWN_SOURCE -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(ErrorResponse.of(ErrorCode.INTERNAL_SERVER_ERROR, "External source configuration error"));
+            case TIMEOUT, RATE_LIMITED, CIRCUIT_OPEN -> {
+                log.warn("External source unavailable [{}]: {}", e.kind(), e.getMessage());
+                yield ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .body(ErrorResponse.of(
+                                ErrorCode.EXTERNAL_SERVICE_UNAVAILABLE,
+                                "External service temporarily unavailable"));
+            }
+            case UPSTREAM_ERROR, CLIENT_ERROR, INVALID_RESPONSE -> {
+                log.warn("External source bad gateway [{}]: {}", e.kind(), e.getMessage());
+                yield ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                        .body(ErrorResponse.of(
+                                ErrorCode.EXTERNAL_BAD_GATEWAY,
+                                "Invalid response from external source"));
+            }
+            case UNKNOWN_SOURCE -> {
+                log.error("External source configuration error [{}]: {}", e.kind(), e.getMessage());
+                yield ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .body(ErrorResponse.of(
+                                ErrorCode.INTERNAL_SERVER_ERROR,
+                                "External source configuration error"));
+            }
         };
     }
 

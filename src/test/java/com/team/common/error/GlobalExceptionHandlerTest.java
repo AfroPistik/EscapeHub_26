@@ -1,4 +1,3 @@
-
 package com.team.common.error;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -6,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.team.external.ExternalSourceException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.Assertions;
@@ -92,7 +92,7 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
-    
+
     @Test
     void methodNotAllowedGives405() throws Exception {
         mvc.perform(get("/t/bean"))
@@ -100,7 +100,34 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
                 .andExpect(jsonPath("$.timestamp").exists());
     }
-    
+
+    @Test
+    void externalTimeoutRateLimitedAndCircuitOpenGive503() throws Exception {
+        for (String path : new String[] {"/t/ext/timeout", "/t/ext/rate-limited", "/t/ext/circuit-open"}) {
+            mvc.perform(get(path))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.code").value("EXTERNAL_SERVICE_UNAVAILABLE"))
+                    .andExpect(jsonPath("$.timestamp").exists());
+        }
+    }
+
+    @Test
+    void externalUpstreamClientAndInvalidResponseGive502() throws Exception {
+        for (String path : new String[] {"/t/ext/upstream", "/t/ext/client-error", "/t/ext/invalid-response"}) {
+            mvc.perform(get(path))
+                    .andExpect(status().isBadGateway())
+                    .andExpect(jsonPath("$.code").value("EXTERNAL_BAD_GATEWAY"))
+                    .andExpect(jsonPath("$.timestamp").exists());
+        }
+    }
+
+    @Test
+    void externalUnknownSourceGives500() throws Exception {
+        mvc.perform(get("/t/ext/unknown-source"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_SERVER_ERROR"))
+                .andExpect(jsonPath("$.timestamp").exists());
+    }
 
     @Test
     void unexpectedErrorGives500WithoutLeakingDetails() throws Exception {
@@ -146,8 +173,41 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/typed/{id}")
         void typed(@PathVariable Long id) { }
 
+        @GetMapping("/ext/timeout")
+        void extTimeout() {
+            throw new ExternalSourceException(ExternalSourceException.Kind.TIMEOUT, "Timeout");
+        }
 
-        
+        @GetMapping("/ext/rate-limited")
+        void extRateLimited() {
+            throw new ExternalSourceException(ExternalSourceException.Kind.RATE_LIMITED, "Rate limited");
+        }
+
+        @GetMapping("/ext/circuit-open")
+        void extCircuitOpen() {
+            throw new ExternalSourceException(ExternalSourceException.Kind.CIRCUIT_OPEN, "Circuit open");
+        }
+
+        @GetMapping("/ext/upstream")
+        void extUpstream() {
+            throw new ExternalSourceException(ExternalSourceException.Kind.UPSTREAM_ERROR, "500 upstream");
+        }
+
+        @GetMapping("/ext/client-error")
+        void extClientError() {
+            throw new ExternalSourceException(ExternalSourceException.Kind.CLIENT_ERROR, "404 upstream");
+        }
+
+        @GetMapping("/ext/invalid-response")
+        void extInvalidResponse() {
+            throw new ExternalSourceException(ExternalSourceException.Kind.INVALID_RESPONSE, "Bad JSON");
+        }
+
+        @GetMapping("/ext/unknown-source")
+        void extUnknownSource() {
+            throw new ExternalSourceException(ExternalSourceException.Kind.UNKNOWN_SOURCE, "Unknown source");
+        }
+
         @GetMapping("/boom")
         void boom() {
             throw new IllegalStateException("secret db password");

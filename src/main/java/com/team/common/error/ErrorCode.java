@@ -24,11 +24,12 @@ public enum ErrorCode {
     OWNER_CANNOT_LEAVE,
     OWNER_CANNOT_REMOVE_SELF,
 
-    // external sources
-    EXTERNAL_SERVICE_UNAVAILABLE,
-    EXTERNAL_BAD_GATEWAY,
-    // journal
+    // session & journal
+    SESSION_NOT_ACTIVE,
     EVIDENCE_NOT_REVEALED,
     EVIDENCE_ALREADY_IN_JOURNAL,
-    SESSION_NOT_ACTIVE
+
+    // external sources
+    EXTERNAL_SERVICE_UNAVAILABLE,
+    EXTERNAL_BAD_GATEWAY
 }

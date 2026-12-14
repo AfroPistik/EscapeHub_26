@@ -10,6 +10,20 @@
 - Multi-stage Dockerfile, workflow δημοσίευσης image στο GHCR με το version tag του release (μόνο μετά από επιτυχή tests), έλεγχος του Docker build στα PR και docker-compose που τρέχει την εφαρμογή μαζί με την PostgreSQL (E12-S3).
 - Frontend: μητρώο οθονών (panel registry), Layout με NavBar και Footer (έκδοση και commit) και φιλικά μηνύματα σφαλμάτων API (E15-S1, Μέρος 1).
 
+## [Unreleased]
+
+### Προστέθηκαν
+
+- Decorator `ResilientExternalSource` με Resilience4j `Retry` (exponential backoff με jitter) και `CircuitBreaker` (`minimumNumberOfCalls(5)`, `CIRCUIT_OPEN` για ανοιχτό κύκλωμα, `CLIENT_ERROR` για 4xx ώστε να μη γίνονται retry ούτε να μετρούν ως αποτυχία κυκλώματος) (E5-S5, #191).
+- Διαμόρφωση `ExternalResilienceConfig` (`external.resilience` από `application.yml`) για τη σύνθεση των decorators ανά πηγή (E5-S5, #191).
+- Κωδικοί σφάλματος `EXTERNAL_SERVICE_UNAVAILABLE` (HTTP 503) και `EXTERNAL_BAD_GATEWAY` (HTTP 502) στο `ErrorCode` και χειρισμός τους στον `GlobalExceptionHandler` (E5-S5, #191).
+- Unit και `MockMvc` tests σε `ResilientExternalSourceTest` και `GlobalExceptionHandlerTest` (E5-S5, #191).
+
+### Άλλαξαν
+
+- Ενιαία έκδοση Resilience4j μέσω `resilience4j.version` property στο `pom.xml` (E5-S5, #191).
+- Ενημέρωση του `ErrorCode` enum στο `docs/openapi.yaml` ώστε να συμφωνεί με το `ErrorCode.java` (E5-S5, #191).
+
 ## [0.1.0] - 2026-11-30
 
 ### Προστέθηκαν
