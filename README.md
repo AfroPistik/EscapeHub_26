@@ -62,6 +62,20 @@ $env:APP_VERSION="0.3.0"; docker compose up
 
 `./mvnw verify` (με τη βάση να τρέχει).
 
+## Snapshots εξωτερικών δεδομένων
+
+Οι σωστές απαντήσεις των γρίφων external-lookup προέρχονται από αποθηκευμένα snapshots στο `src/main/resources/snapshots/` και όχι από ζωντανή κλήση σε API, ώστε το αποτέλεσμα να μένει σταθερό (δες το [ADR 004](docs/adr/004-snapshot-first-correct-answers.md)).
+
+- Ανάγνωση: `SnapshotFirstResolver.resolve(puzzleId)`. Fallback σε ζωντανή κλήση μόνο όταν δεν υπάρχει snapshot.
+- Επικύρωση: `SnapshotFirstResolver.checkAgainstLive(puzzleId)` συγκρίνει με το API χωρίς να αλλάζει το αποτέλεσμα.
+- Ανανέωση (από τη ρίζα του project):
+
+  ```
+  ./mvnw -q compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java "-Dexec.mainClass=com.team.external.SnapshotRefreshTool" "-Dexec.args=--puzzle=portrait-spouse"
+  ```
+
+  Χωρίς `--write` είναι dry-run. Με `--write` γράφει τα αρχεία. Έλεγξε το `git diff` πριν το commit. Στο IntelliJ τρέχεις την κλάση `SnapshotRefreshTool` με Program arguments `--puzzle=<id> [--write]`.
+
 ## API
 
 Η περιγραφή της σύμβασης (αιτήματα, απαντήσεις, κωδικοί σφαλμάτων) βρίσκεται στο [`docs/openapi.yaml`](docs/openapi.yaml). Ο παρακάτω πίνακας δείχνει τα endpoints που υπάρχουν στον κώδικα. Οι διαφορές από το openapi καταγράφονται στα «Γνωστά θέματα» του [CHANGELOG](CHANGELOG.md).
