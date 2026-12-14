@@ -14,7 +14,9 @@ public enum ErrorCode {
     EMAIL_TAKEN,
     USERNAME_TAKEN,
     INVALID_CREDENTIALS,
-
+    // external sources & rate limiting
+    RATE_LIMIT_EXCEEDED,
+    EXTERNAL_SERVICE_UNAVAILABLE,
     // teams
     TEAM_NOT_FOUND,
     USER_NOT_FOUND,
@@ -24,13 +26,19 @@ public enum ErrorCode {
     OWNER_CANNOT_LEAVE,
     OWNER_CANNOT_REMOVE_SELF,
 
+    // external sources
+    EXTERNAL_BAD_GATEWAY,
     // journal
     EVIDENCE_NOT_REVEALED,
     EVIDENCE_ALREADY_IN_JOURNAL,
+ feature/E6-S2-external-lookup-puzzle
     SESSION_NOT_ACTIVE,
     
     // external lookup
     EXTERNAL_SOURCE_TIMEOUT,
     EXTERNAL_SOURCE_RATE_LIMITED,
     EXTERNAL_SOURCE_ERROR
+
+    SESSION_NOT_ACTIVE
+     master
 }
