@@ -1,0 +1,40 @@
+
+{
+  "missionId": "villa-diodati",
+  "puzzles": [
+    {
+      "id": "puzzle-seq-library-objects",
+      "puzzleType": "SEQUENCE",
+      "description": "Άνοιξε τα αντικείμενα του γραφείου με τη σωστή σειρά: Κηροπήγιο -> Ημερολόγιο -> Μουσικό Κουτί -> Κρυφό Συρτάρι.",
+      "steps": [
+        "CANDLESTICK",
+        "DIARY",
+        "MUSIC_BOX",
+        "HIDDEN_DRAWER"
+      ],
+      "solution": "CANDLESTICK->DIARY->MUSIC_BOX->HIDDEN_DRAWER",
+      "prerequisitePuzzleIds": []
+    },
+    {
+      "id": "puzzle-collab-cipher-lock",
+      "puzzleType": "COLLABORATIVE",
+      "description": "Δύο μέλη βρίσκουν διαφορετικά κομμάτια κωδικού (Μέλος Α: έτος χειρογράφου, Μέλος Β: αρχικά συγγραφέα) για να ανοίξουν την κρύπτη.",
+      "requiredParticipants": 2,
+      "parts": [
+        {
+          "partId": "PART_A",
+          "clue": "Έτος χειρογράφου στη βιβλιοθήκη"
+        },
+        {
+          "partId": "PART_B",
+          "clue": "Αρχικά συγγραφέα στον πίνακα"
+        }
+      ],
+      "solution": "1816-MS",
+      "prerequisitePuzzleIds": [
+        "puzzle-seq-library-objects"
+      ]
+    }
+  ]
+}
+
