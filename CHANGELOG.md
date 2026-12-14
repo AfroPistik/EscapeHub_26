@@ -6,7 +6,7 @@
 ## [Unreleased]
 
 ### Προστέθηκαν
-
+- Retry με εκθετική αναμονή και jitter και circuit breaker για τις εξωτερικές πηγές, με αντιστοίχιση σφαλμάτων σε HTTP 503 (προσωρινή μη διαθεσιμότητα) και 502 (μη έγκυρη απάντηση) (E5-S5, #191).
 - Multi-stage Dockerfile, workflow δημοσίευσης image στο GHCR με το version tag του release (μόνο μετά από επιτυχή tests), έλεγχος του Docker build στα PR και docker-compose που τρέχει την εφαρμογή μαζί με την PostgreSQL (E12-S3).
 - Frontend: μητρώο οθονών (panel registry), Layout με NavBar και Footer (έκδοση και commit) και φιλικά μηνύματα σφαλμάτων API (E15-S1, Μέρος 1).
 
