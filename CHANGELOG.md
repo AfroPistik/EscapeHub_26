@@ -3,6 +3,14 @@
 Όλες οι σημαντικές αλλαγές του project καταγράφονται εδώ.
 Η μορφή βασίζεται στο [Keep a Changelog](https://keepachangelog.com/el/1.1.0/).
 
+## [Unreleased]
+
+### Προστέθηκαν
+
+- Όριο συχνότητας (Resilience4j) και cache (Caffeine) για τις εξωτερικές πηγές Wikidata και Open Library, με ρυθμιζόμενα όρια στο `application.yml`, φιλικό μήνυμα (HTTP 503 `RATE_LIMIT_EXCEEDED`, 502 `EXTERNAL_SERVICE_UNAVAILABLE`) και tests ορίων (E5-S4).
+- Multi-stage Dockerfile, workflow δημοσίευσης image στο GHCR με το version tag του release (μόνο μετά από επιτυχή tests), έλεγχος του Docker build στα PR και docker-compose που τρέχει την εφαρμογή μαζί με την PostgreSQL (E12-S3).
+- Frontend: μητρώο οθονών (panel registry), Layout με NavBar και Footer (έκδοση και commit) και φιλικά μηνύματα σφαλμάτων API (E15-S1, Μέρος 1).
+
 ## [0.1.0] - 2026-11-30
 
 ### Προστέθηκαν

@@ -23,3 +23,22 @@ info:
   app:
     name: EscapeHub
     description: Διαδικτυακή πλατφόρμα συνεργατικών αποστολών μυστηρίου
+
+app:
+  external:
+    wikidata:
+      rate-limit:
+        limit-for-period: 10
+        refresh-period: 1s
+        timeout: 0ms
+      cache:
+        maximum-size: 500
+        ttl: 10m
+    open-library:
+      rate-limit:
+        limit-for-period: 10
+        refresh-period: 1s
+        timeout: 0ms
+      cache:
+        maximum-size: 500
+        ttl: 10m

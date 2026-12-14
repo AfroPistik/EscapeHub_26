@@ -41,3 +41,11 @@ test('το 204 επιστρέφει null', async () => {
     mockFetch(204, null)
     await expect(api.post('/auth/logout')).resolves.toBeNull()
 })
+
+test('αν το fetch αποτύχει, ρίχνει ApiError με status 0', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+
+    const err = await api.get('/teams/mine').catch(e => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err.status).toBe(0)
+})
