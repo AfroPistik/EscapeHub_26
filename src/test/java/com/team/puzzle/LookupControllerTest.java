@@ -134,8 +134,31 @@ class LookupControllerTest {
 
         assertEquals(ExternalSourceException.Kind.TIMEOUT, error.kind());
     }
+        @Test
+    void missingSourceIsRejectedWithoutCallingTheSource() {
+        assertThrows(ValidationException.class,
+                () -> controller.lookup(SESSION_ID, null, ExternalQueryType.PERSON, "Mary Shelley"));
+        assertThrows(ValidationException.class,
+                () -> controller.lookup(SESSION_ID, "  ", ExternalQueryType.PERSON, "Mary Shelley"));
+        assertTrue(wikidata.calls().isEmpty());
+    }
+
+    @Test
+    void missingTypeIsRejectedWithoutCallingTheSource() {
+        assertThrows(ValidationException.class,
+                () -> controller.lookup(SESSION_ID, "wikidata", null, "Mary Shelley"));
+        assertTrue(wikidata.calls().isEmpty());
+    }
+
+    @Test
+    void accessIsCheckedBeforeTheParameters() {
+        access.failure = new ForbiddenException(ErrorCode.NOT_A_MEMBER, "User is not a member of this team");
+
+        assertThrows(ForbiddenException.class, () -> controller.lookup(SESSION_ID, null, null, null));
+    }
 
     /** Ψεύτικος έλεγχος πρόσβασης: καταγράφει τις session και προαιρετικά πετάει σφάλμα. */
+    
     private static final class FakeSessionAccess extends SessionAccessService {
 
         private final List<Long> checkedSessions = new ArrayList<>();
