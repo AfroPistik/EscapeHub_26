@@ -54,24 +54,4 @@ public class SessionController {
     }
 
     @PostMapping("/{id}/combine")
-    public ResponseEntity<?> combine(@PathVariable long id, @Valid @RequestBody CombineRequest request) {
-        return perform(id, new CombineEvidence(request.evidenceIds()));
-    }
-
-    /**
-     * Κοινή ροή κάθε ενέργειας: έλεγχος μέλους, εφαρμογή μέσω της μηχανής,
-     * 200 με τη νέα κατάσταση ή σφάλμα με τον κωδικό απόρριψης (χωρίς αλλαγή κατάστασης).
-     */
-    private ResponseEntity<?> perform(long id, Action action) {
-        sessionAccessService.requireMemberAccess(id);
-        ApplyResult result = progressService.applyAction(id, action);
-        return switch (result) {
-            case Applied applied -> ResponseEntity.ok(queryService.getDetails(id));
-            case StepAccepted step -> ResponseEntity.ok(step);
-            case Rejected rejected -> ResponseEntity
-                    .status(RejectionStatusMapper.statusFor(rejected.code()))
-                    .body(ActionRejectedResponse.from(rejected));
-        };
-    }
-}
-
+    public
