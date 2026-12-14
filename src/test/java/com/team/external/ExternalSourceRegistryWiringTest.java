@@ -28,7 +28,17 @@ class ExternalSourceRegistryWiringTest extends IntegrationTestBase {
     @Test
     void registryContainsBothSourcesDecoratedWithResilience() {
         assertEquals(Set.of("openlibrary", "wikidata"), registry.names());
-        assertInstanceOf(ResilientExternalSource.class, registry.get("wikidata"));
-        assertInstanceOf(ResilientExternalSource.class, registry.get("openlibrary"));
-    }
-}
+
+        for (String name : registry.names()) {
+            Object cached = registry.get(name);
+            assertInstanceOf(CachedExternalSource.class, cached);
+
+            Object resilient = org.springframework.test.util.ReflectionTestUtils
+                    .getField(cached, "delegate");
+            assertInstanceOf(ResilientExternalSource.class, resilient);
+
+            Object limited = org.springframework.test.util.ReflectionTestUtils
+                    .getField(resilient, "delegate");
+            assertInstanceOf(RateLimitedExternalSource.class, limited);
+        }
+    }}
