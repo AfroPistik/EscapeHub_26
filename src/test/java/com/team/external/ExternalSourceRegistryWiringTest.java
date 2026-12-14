@@ -3,7 +3,6 @@ package com.team.external;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.team.IntegrationTestBase;
 import java.util.Set;
@@ -16,8 +15,14 @@ class ExternalSourceRegistryWiringTest extends IntegrationTestBase {
     private ExternalSourceRegistry registry;
 
     @Test
-    void registryIsCreatedEvenWithoutAnySource() {
-        assertNotNull(registry);
+    void registryContainsBothSources() {
+        assertEquals(Set.of("openlibrary", "wikidata"), registry.names());
+    }
+
+    @Test
+    void sourcesAreWrappedWithCache() {
+        assertInstanceOf(CachedExternalSource.class, registry.get("wikidata"));
+        assertInstanceOf(CachedExternalSource.class, registry.get("openlibrary"));
     }
 
     @Test

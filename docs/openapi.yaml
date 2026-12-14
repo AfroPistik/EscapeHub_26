@@ -325,6 +325,8 @@ components:
             - EMAIL_TAKEN
             - USERNAME_TAKEN
             - INVALID_CREDENTIALS
+            - RATE_LIMIT_EXCEEDED
+            - EXTERNAL_SERVICE_UNAVAILABLE
             - TEAM_NOT_FOUND
             - USER_NOT_FOUND
             - NOT_A_MEMBER
