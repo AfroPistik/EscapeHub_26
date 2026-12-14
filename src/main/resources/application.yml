@@ -23,3 +23,14 @@ info:
   app:
     name: EscapeHub
     description: Διαδικτυακή πλατφόρμα συνεργατικών αποστολών μυστηρίου
+
+    app:
+      external:
+        retry:
+          max-attempts: 2
+          initial-wait: 200ms
+        circuit-breaker:
+          sliding-window-size: 10
+          minimum-calls: 5
+          failure-rate-threshold: 50
+          open-wait: 10s
