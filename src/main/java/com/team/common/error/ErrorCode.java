@@ -27,4 +27,8 @@ public enum ErrorCode {
     // external sources
     EXTERNAL_SERVICE_UNAVAILABLE,
     EXTERNAL_BAD_GATEWAY
+    // journal
+    EVIDENCE_NOT_REVEALED,
+    EVIDENCE_ALREADY_IN_JOURNAL,
+    SESSION_NOT_ACTIVE
 }
