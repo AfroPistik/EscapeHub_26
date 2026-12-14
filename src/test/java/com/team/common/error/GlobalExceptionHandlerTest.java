@@ -7,10 +7,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.validation.Valid;
+import com.team.external.ExternalSourceException;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -92,7 +95,24 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
-    
+
+    @ParameterizedTest
+    @CsvSource({
+            "TIMEOUT, 503, EXTERNAL_SERVICE_UNAVAILABLE",
+            "RATE_LIMITED, 503, EXTERNAL_SERVICE_UNAVAILABLE",
+            "CIRCUIT_OPEN, 503, EXTERNAL_SERVICE_UNAVAILABLE",
+            "UPSTREAM_ERROR, 502, EXTERNAL_BAD_GATEWAY",
+            "UPSTREAM_REJECTED, 502, EXTERNAL_BAD_GATEWAY",
+            "INVALID_RESPONSE, 502, EXTERNAL_BAD_GATEWAY",
+            "UNKNOWN_SOURCE, 500, INTERNAL_SERVER_ERROR"
+    })
+    void externalSourceErrorsAreMappedToHttpStatus(String kind, int httpStatus, String code) throws Exception {
+        mvc.perform(get("/t/external/" + kind))
+                .andExpect(status().is(httpStatus))
+                .andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.timestamp").exists());
+    }
+
     @Test
     void methodNotAllowedGives405() throws Exception {
         mvc.perform(get("/t/bean"))
@@ -146,8 +166,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/typed/{id}")
         void typed(@PathVariable Long id) { }
 
+        @GetMapping("/external/{kind}")
+        void external(@PathVariable ExternalSourceException.Kind kind) {
+            throw new ExternalSourceException(kind, "boom");
+        }
 
-        
         @GetMapping("/boom")
         void boom() {
             throw new IllegalStateException("secret db password");

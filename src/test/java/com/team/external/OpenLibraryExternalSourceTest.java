@@ -154,12 +154,12 @@ class OpenLibraryExternalSourceTest {
     }
 
     @Test
-    void mapsHttp4xxToUpstreamError() {
+    void mapsHttp4xxToUpstreamRejected() {
         stubJson(404, "Not Found");
 
         ExternalSourceException ex = assertThrows(
                 ExternalSourceException.class, () -> source.lookup(frankenstein()));
-        assertEquals(ExternalSourceException.Kind.UPSTREAM_ERROR, ex.kind());
+        assertEquals(ExternalSourceException.Kind.UPSTREAM_REJECTED, ex.kind());
     }
 
     @Test

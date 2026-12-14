@@ -148,7 +148,7 @@ class WikidataExternalSourceTest {
     }
 
     @Test
-    void mapsHttp4xxToUpstreamError() {
+    void mapsHttp4xxToUpstreamRejected() {
         stubFor(get(urlPathEqualTo("/sparql"))
                 .willReturn(aResponse().withStatus(400).withBody("Bad Request")));
 
@@ -156,7 +156,7 @@ class WikidataExternalSourceTest {
                 ExternalSourceException.class,
                 () -> source.lookup(new ExternalQuery(ExternalQueryType.PERSON, "Ada Lovelace"))
         );
-        assertEquals(ExternalSourceException.Kind.UPSTREAM_ERROR, ex.kind());
+        assertEquals(ExternalSourceException.Kind.UPSTREAM_REJECTED, ex.kind());
     }
 
     @Test
