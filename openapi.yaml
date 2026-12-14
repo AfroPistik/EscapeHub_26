@@ -1,0 +1,1241 @@
+openapi: 3.0.3
+info:
+  title: EscapeHub API
+  version: 1.0.0
+  description: OpenAPI specification for EscapeHub Authentication and Teams management.
+
+servers:
+  - url: http://localhost:8080/api
+    description: Local development server
+
+components:
+  securitySchemes:
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+
+      responses:
+        ServiceUnavailable:
+          description: An external source is temporarily unavailable (EXTERNAL_SERVICE_UNAVAILABLE)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        BadGateway:
+          description: An external source returned an error or an invalid response (EXTERNAL_BAD_GATEWAY)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+
+    RegisterRequest:
+      type: object
+      required:
+        - username
+        - email
+        - password
+      properties:
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    TeamRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+
+    JoinTeamRequest:
+      type: object
+      required:
+        - inviteCode
+      properties:
+        inviteCode:
+          type: string
+
+    TeamMemberResponse:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+        username:
+          type: string
+        role:
+          type: string
+          enum:
+            - OWNER
+            - MEMBER
+
+        joinedAt:
+          type: string
+          format: date-time
+
+    StartMissionRequest:
+      type: object
+      required:
+        - teamId
+      properties:
+        teamId:
+          type: integer
+          format: int64
+
+    MissionSessionResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        teamId:
+          type: integer
+          format: int64
+        missionId:
+          type: string
+          example: villa-diodati
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - COMPLETED
+        startedAt:
+          type: string
+          format: date-time
+
+
+    SessionDetailsResponse:
+      type: object
+      description: A session with its saved progress, so the team can resume the mission
+      properties:
+        id:
+          type: integer
+          format: int64
+        teamId:
+          type: integer
+          format: int64
+        missionId:
+          type: string
+          example: villa-diodati
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - COMPLETED
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: null while the session is ACTIVE
+        durationSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: completedAt - startedAt; null while the session is ACTIVE
+        progressPercent:
+          type: integer
+          nullable: true
+          description: Solved puzzles / total puzzles (0-100); null until the mission definition is available
+        revealedEvidenceIds:
+          type: array
+          items:
+            type: string
+        unlockedStageIds:
+          type: array
+          items:
+            type: string
+        solvedPuzzleIds:
+          type: array
+          items:
+            type: string
+
+
+    AnswerRequest:
+      type: object
+      required:
+        - puzzleId
+        - answer
+      properties:
+        puzzleId:
+          type: string
+          example: p-letter
+        answer:
+          type: string
+          example: "1816"
+
+    InspectRequest:
+      type: object
+      required:
+        - itemId
+      properties:
+        itemId:
+          type: string
+          example: item-desk
+
+    CombineRequest:
+      type: object
+      required:
+        - evidenceIds
+      properties:
+        evidenceIds:
+          type: array
+          minItems: 1
+          items:
+            type: string
+          example: [ev-letter, ev-map]
+
+    ActionRejectedResponse:
+      type: object
+      description: The mission engine rejected the action; the session state did not change. Clients must rely on code, not message. No other fields (e.g. remaining attempts, hints) are returned.
+      required:
+        - code
+        - message
+        - timestamp
+      properties:
+        code:
+          type: string
+          enum:
+            - INVALID_INPUT
+            - MISSION_NOT_ACTIVE
+            - UNSUPPORTED_ACTION
+            - PUZZLE_NOT_FOUND
+            - PUZZLE_ALREADY_SOLVED
+            - PREREQUISITE_NOT_SOLVED
+            - STAGE_LOCKED
+            - INCORRECT_ANSWER
+            - EVIDENCE_NOT_FOUND
+            - EVIDENCE_LOCKED
+            - ALREADY_REVEALED
+            - INSUFFICIENT_EVIDENCE
+            - EVIDENCE_NOT_REVEALED
+            - INVALID_COMBINATION
+            - STAGE_ALREADY_UNLOCKED
+          description: Rejection code of the mission engine (RejectionReason.java)
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    TeamResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        inviteCode:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamMemberResponse'
+
+    MyTeamResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        role:
+          type: string
+          enum:
+            - OWNER
+            - MEMBER
+
+    MissionSummary:
+      type: object
+      description: Mission metadata. Never contains puzzle answers or solutions.
+      properties:
+        id:
+          type: string
+          example: villa-diodati
+        title:
+          type: string
+        description:
+          type: string
+        difficulty:
+          type: string
+          enum:
+            - EASY
+            - MEDIUM
+            - HARD
+        estimatedMinutes:
+          type: integer
+          example: 60
+
+    LookupItem:
+      type: object
+      description: One search result (a person or a book) with its properties from the external source
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        properties:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LookupResponse:
+      type: object
+      required:
+        - source
+        - type
+        - term
+        - retrievedAt
+        - results
+      properties:
+        source:
+          type: string
+          example: wikidata
+        type:
+          type: string
+          enum:
+            - PERSON
+            - BOOK
+        term:
+          type: string
+          example: Mary Shelley
+        retrievedAt:
+          type: string
+          format: date-time
+        results:
+          type: array
+          description: Empty when nothing was found
+          items:
+            $ref: '#/components/schemas/LookupItem'
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+        - timestamp
+      properties:
+        code:
+          type: string
+          enum:
+            - VALIDATION_ERROR
+            - METHOD_NOT_ALLOWED
+            - UNAUTHORIZED
+            - FORBIDDEN
+            - NOT_FOUND
+            - CONFLICT
+            - INTERNAL_SERVER_ERROR
+            - EMAIL_TAKEN
+            - USERNAME_TAKEN
+            - INVALID_CREDENTIALS
+            - RATE_LIMIT_EXCEEDED
+            - EXTERNAL_SERVICE_UNAVAILABLE
+            - TEAM_NOT_FOUND
+            - USER_NOT_FOUND
+            - NOT_A_MEMBER
+            - INVALID_INVITE_CODE
+            - ALREADY_MEMBER
+            - OWNER_CANNOT_LEAVE
+            - OWNER_CANNOT_REMOVE_SELF
+            - EXTERNAL_SERVICE_UNAVAILABLE
+            - EXTERNAL_BAD_GATEWAY
+          description: Application error code. Must match ErrorCode.java.
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        fieldErrors:
+          type: object
+          additionalProperties:
+            type: string
+          description: Only present when code is VALIDATION_ERROR.
+
+paths:
+  /auth/register:
+    post:
+      summary: Register a new user
+      description: "Required access: Public (unauthenticated)"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Email or username already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/login:
+    post:
+      summary: Authenticate user and create session
+      description: "Required access: Public (unauthenticated)"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/logout:
+    post:
+      summary: Logout current user and invalidate session
+      description: "Required access: Authenticated user"
+      security:
+        - sessionAuth: []
+      responses:
+        '204':
+          description: Logged out successfully
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/me:
+    get:
+      summary: Get current authenticated user profile
+      description: "Required access: Authenticated user"
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: Current user details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+
+  /users/me:
+    get:
+      summary: Get current authenticated user profile
+      description: "Required access: Authenticated user"
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: Current user details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+
+  /missions/{id}/start:
+    post:
+      summary: Start a mission for a team
+      description: "Required access: Team OWNER"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartMissionRequest'
+      responses:
+        '200':
+          description: The team already has an active session for this mission, so that session is returned (no new session is created)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissionSessionResponse'
+        '201':
+          description: Mission session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissionSessionResponse'
+        '400':
+          description: Validation error (teamId is missing)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+        '403':
+          description: User is not the OWNER of the team (FORBIDDEN) or is not a member of it (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Mission or team not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Two simultaneous start requests for the same team and mission; the database allows only one active session, so the second one is rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /sessions/{id}:
+    get:
+      summary: Get a mission session with its saved progress (resume)
+      description: "Required access: Member of the session's team"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The session with its saved progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetailsResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the session's team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /sessions/{id}/answers:
+    post:
+      summary: Submit an answer to a puzzle
+      description: "Required access: Member of the session's team. The action is applied by the mission engine; a rejected action does not change the session state."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerRequest'
+      responses:
+        '200':
+          description: Action applied; the session with its new progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetailsResponse'
+        '400':
+          description: Validation error (VALIDATION_ERROR) or invalid action (INVALID_INPUT, UNSUPPORTED_ACTION)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not a member of the session's team (NOT_A_MEMBER) or locked by the rules (STAGE_LOCKED, PREREQUISITE_NOT_SOLVED)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '404':
+          description: Session or mission definition not found (NOT_FOUND), or unknown puzzle (PUZZLE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '409':
+          description: The session is already completed (CONFLICT), or puzzle already solved (PUZZLE_ALREADY_SOLVED, MISSION_NOT_ACTIVE)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '422':
+          description: Wrong answer (INCORRECT_ANSWER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionRejectedResponse'
+
+  /sessions/{id}/inspect:
+    post:
+      summary: Inspect an item to reveal evidence
+      description: "Required access: Member of the session's team. The action is applied by the mission engine; a rejected action does not change the session state."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InspectRequest'
+      responses:
+        '200':
+          description: Action applied; the session with its new progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetailsResponse'
+        '400':
+          description: Validation error (VALIDATION_ERROR) or invalid action (INVALID_INPUT, UNSUPPORTED_ACTION)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not a member of the session's team (NOT_A_MEMBER) or locked by the rules (EVIDENCE_LOCKED, STAGE_LOCKED)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '404':
+          description: Session or mission definition not found (NOT_FOUND), or unknown item (EVIDENCE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '409':
+          description: The session is already completed (CONFLICT), or evidence already revealed (ALREADY_REVEALED, MISSION_NOT_ACTIVE)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+
+  /sessions/{id}/combine:
+    post:
+      summary: Combine revealed evidence to unlock a stage
+      description: "Required access: Member of the session's team. The action is applied by the mission engine; a rejected action does not change the session state."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CombineRequest'
+      responses:
+        '200':
+          description: Action applied; the session with its new progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetailsResponse'
+        '400':
+          description: Validation error (VALIDATION_ERROR) or invalid action (INVALID_INPUT, UNSUPPORTED_ACTION)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not a member of the session's team (NOT_A_MEMBER) or locked by the rules (EVIDENCE_NOT_REVEALED, INSUFFICIENT_EVIDENCE)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '404':
+          description: Session or mission definition not found (NOT_FOUND), or unknown evidence (EVIDENCE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '409':
+          description: The session is already completed (CONFLICT), or stage already unlocked (STAGE_ALREADY_UNLOCKED, MISSION_NOT_ACTIVE)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ActionRejectedResponse'
+        '422':
+          description: Evidence that do not combine (INVALID_COMBINATION)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionRejectedResponse'
+
+  /sessions/{id}/lookup:
+    get:
+      summary: Look up a person or a book in an external source
+      description: "Required access: Member of the session's team. Searches a public source (Wikidata or Open Library) so the player can solve external-lookup puzzles. The puzzle answer is submitted separately to POST /sessions/{id}/answers and is checked against the stored snapshot, not against this live result."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: source
+          in: query
+          required: true
+          description: External source, case-insensitive
+          schema:
+            type: string
+            enum:
+              - wikidata
+              - openlibrary
+        - name: type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - PERSON
+              - BOOK
+        - name: term
+          in: query
+          required: true
+          description: Search term, 1 to 200 characters after trimming
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+      responses:
+        '200':
+          description: Search results (the list is empty when nothing was found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LookupResponse'
+        '400':
+          description: Missing or invalid parameter, or unsupported source (VALIDATION_ERROR)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not a member of the session's team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: The external source returned an error or an invalid response (EXTERNAL_BAD_GATEWAY)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Too many requests (RATE_LIMIT_EXCEEDED) or the external source is temporarily unavailable (EXTERNAL_SERVICE_UNAVAILABLE)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /teams:
+    post:
+      summary: Create a new team
+      description: "Required access: Authenticated user (becomes OWNER)"
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamRequest'
+      responses:
+        '201':
+          description: Team created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamResponse'
+        '400':
+          description: Invalid team name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /teams/mine:
+    get:
+      summary: List teams of the current user
+      description: "Required access: Authenticated user"
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: Teams of the current user, with the user's role in each
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MyTeamResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /teams/join:
+    post:
+      summary: Join an existing team using an invite code
+      description: "Required access: Authenticated user"
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinTeamRequest'
+      responses:
+        '200':
+          description: Joined team successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Invalid invite code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: User is already a member of this team
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /teams/{id}:
+    get:
+      summary: Get details of a specific team
+      description: "Required access: Team Member (OWNER or MEMBER)"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Team details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of this team
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Team not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      summary: Disband / delete a team
+      description: "Required access: Team OWNER only"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: Team deleted
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Only the team OWNER can delete the team
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Team not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /teams/{id}/members:
+    get:
+      summary: List members of a specific team
+      description: "Required access: Team Member (OWNER or MEMBER)"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: List of team members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TeamMemberResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of this team
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Team not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /teams/{id}/members/me:
+    delete:
+      summary: Leave a team
+      description: "Required access: Team MEMBER (OWNER cannot leave without disbanding)"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: Left team successfully
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of this team
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Team not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Team OWNER cannot leave the team
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /teams/{id}/members/{userId}:
+    delete:
+      summary: Remove a member from a team
+      description: "Required access: Team OWNER only"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: Member removed successfully
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Only the team OWNER can remove members
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Team or member not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: OWNER cannot remove themselves
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+
+  /missions:
+    get:
+      summary: List available missions
+      description: "Required access: Authenticated user"
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: List of missions (empty list if there are none)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MissionSummary'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /missions/{id}:
+    get:
+      summary: Get the details of a mission
+      description: "Required access: Authenticated user"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Mission details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissionSummary'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Mission not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
