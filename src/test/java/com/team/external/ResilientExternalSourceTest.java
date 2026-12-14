@@ -3,10 +3,8 @@ package com.team.external;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-import com.team.common.error.ErrorCode;
-import com.team.common.error.ErrorResponse;
-import com.team.common.error.GlobalExceptionHandler;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.retry.Retry;
@@ -15,12 +13,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
 class ResilientExternalSourceTest {
 
-    private final GlobalExceptionHandler exceptionHandler = new GlobalExceptionHandler();
+    private Retry noRetry() {
+        return Retry.of("no-retry", RetryConfig.custom().maxAttempts(1).build());
+    }
 
     private Retry fastRetry() {
         RetryConfig config = RetryConfig.custom()
@@ -41,8 +39,7 @@ class ResilientExternalSourceTest {
                 .waitDurationInOpenState(Duration.ofSeconds(30))
                 .recordException(ex -> ex instanceof ExternalSourceException ese
                         && (ese.kind() == ExternalSourceException.Kind.TIMEOUT
-                        || ese.kind() == ExternalSourceException.Kind.UPSTREAM_ERROR
-                        || ese.kind() == ExternalSourceException.Kind.RATE_LIMITED))
+                        || ese.kind() == ExternalSourceException.Kind.UPSTREAM_ERROR))
                 .build();
         return CircuitBreaker.of("test-cb", config);
     }
@@ -71,12 +68,13 @@ class ResilientExternalSourceTest {
 
         assertNotNull(result);
         assertEquals(3, calls.get());
+        assertEquals(CircuitBreaker.State.CLOSED, generousCb.getState());
     }
 
     @Test
     void circuitBreakerOpensAfterRepeatedFailures() {
         AtomicInteger calls = new AtomicInteger();
-        Retry noRetry = Retry.ofDefaults("no-retry");
+
         ExternalSource failingSource = new ExternalSource() {
             @Override
             public String name() {
@@ -90,7 +88,7 @@ class ResilientExternalSourceTest {
             }
         };
 
-        ResilientExternalSource source = new ResilientExternalSource(failingSource, noRetry, fastCircuitBreaker());
+        ResilientExternalSource source = new ResilientExternalSource(failingSource, noRetry(), fastCircuitBreaker());
         ExternalQuery query = new ExternalQuery(ExternalQueryType.BOOK, "Frankenstein");
 
         assertThrows(ExternalSourceException.class, () -> source.lookup(query));
@@ -98,7 +96,7 @@ class ResilientExternalSourceTest {
 
         // Now circuit breaker is OPEN -> next call fails fast without calling delegate
         ExternalSourceException openEx = assertThrows(ExternalSourceException.class, () -> source.lookup(query));
-        assertEquals(ExternalSourceException.Kind.RATE_LIMITED, openEx.kind());
+        assertEquals(ExternalSourceException.Kind.CIRCUIT_OPEN, openEx.kind());
         assertEquals(2, calls.get());
     }
 
@@ -139,23 +137,96 @@ class ResilientExternalSourceTest {
     }
 
     @Test
-    void mapsTimeoutTo503AndUpstreamOrInvalidJsonTo502() {
-        ResponseEntity<ErrorResponse> timeoutResponse = exceptionHandler.handleExternalSource(
-                new ExternalSourceException(ExternalSourceException.Kind.TIMEOUT, "Timeout"));
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, timeoutResponse.getStatusCode());
-        assertNotNull(timeoutResponse.getBody());
-        assertEquals(ErrorCode.EXTERNAL_SERVICE_UNAVAILABLE, timeoutResponse.getBody().code());
+    void rateLimitedAndRejectedAreNotRetriedAndDoNotOpenTheCircuit() {
+        for (ExternalSourceException.Kind kind : new ExternalSourceException.Kind[] {
+                ExternalSourceException.Kind.RATE_LIMITED, ExternalSourceException.Kind.UPSTREAM_REJECTED}) {
+            AtomicInteger calls = new AtomicInteger();
+            ExternalSource source = new ExternalSource() {
+                @Override
+                public String name() {
+                    return "openlibrary";
+                }
 
-        ResponseEntity<ErrorResponse> upstream500Response = exceptionHandler.handleExternalSource(
-                new ExternalSourceException(ExternalSourceException.Kind.UPSTREAM_ERROR, "500 Internal Server Error"));
-        assertEquals(HttpStatus.BAD_GATEWAY, upstream500Response.getStatusCode());
-        assertNotNull(upstream500Response.getBody());
-        assertEquals(ErrorCode.EXTERNAL_BAD_GATEWAY, upstream500Response.getBody().code());
+                @Override
+                public ExternalResult lookup(ExternalQuery query) {
+                    calls.incrementAndGet();
+                    throw new ExternalSourceException(kind, "rejected");
+                }
+            };
+            CircuitBreaker cb = fastCircuitBreaker();
+            ResilientExternalSource resilient = new ResilientExternalSource(source, fastRetry(), cb);
+            ExternalQuery query = new ExternalQuery(ExternalQueryType.BOOK, "Frankenstein");
 
-        ResponseEntity<ErrorResponse> invalidJsonResponse = exceptionHandler.handleExternalSource(
-                new ExternalSourceException(ExternalSourceException.Kind.INVALID_RESPONSE, "Malformed or wrong schema JSON"));
-        assertEquals(HttpStatus.BAD_GATEWAY, invalidJsonResponse.getStatusCode());
-        assertNotNull(invalidJsonResponse.getBody());
-        assertEquals(ErrorCode.EXTERNAL_BAD_GATEWAY, invalidJsonResponse.getBody().code());
+            for (int i = 0; i < 5; i++) {
+                ExternalSourceException ex = assertThrows(ExternalSourceException.class, () -> resilient.lookup(query));
+                assertEquals(kind, ex.kind());
+            }
+            assertEquals(5, calls.get(), "no retries, no fail-fast");
+            assertEquals(CircuitBreaker.State.CLOSED, cb.getState());
+        }
     }
+
+    @Test
+    void circuitClosesAgainAfterSuccessInHalfOpenState() {
+        AtomicBoolean healthy = new AtomicBoolean(false);
+        ExternalSource source = new ExternalSource() {
+            @Override
+            public String name() {
+                return "openlibrary";
+            }
+
+            @Override
+            public ExternalResult lookup(ExternalQuery query) {
+                if (!healthy.get()) {
+                    throw new ExternalSourceException(ExternalSourceException.Kind.UPSTREAM_ERROR, "HTTP 500");
+                }
+                return ExternalResult.empty(name(), query, Instant.now());
+            }
+        };
+        CircuitBreaker cb = CircuitBreaker.of("half-open-cb", CircuitBreakerConfig.custom()
+                .slidingWindowSize(2)
+                .minimumNumberOfCalls(2)
+                .failureRateThreshold(50.0f)
+                .permittedNumberOfCallsInHalfOpenState(1)
+                .build());
+        ResilientExternalSource resilient = new ResilientExternalSource(source, noRetry(), cb);
+        ExternalQuery query = new ExternalQuery(ExternalQueryType.BOOK, "Frankenstein");
+
+        assertThrows(ExternalSourceException.class, () -> resilient.lookup(query));
+        assertThrows(ExternalSourceException.class, () -> resilient.lookup(query));
+        assertEquals(CircuitBreaker.State.OPEN, cb.getState());
+
+        cb.transitionToHalfOpenState();
+        healthy.set(true);
+        assertNotNull(resilient.lookup(query));
+        assertEquals(CircuitBreaker.State.CLOSED, cb.getState());
+    }
+
+    @Test
+    void defaultConfigurationIsAppliedAndDoesNotRetryClientErrors() {
+        assertEquals(2, ResilientExternalSource.defaultRetry("x").getRetryConfig().getMaxAttempts());
+        CircuitBreakerConfig cbConfig = ResilientExternalSource.defaultCircuitBreaker("x").getCircuitBreakerConfig();
+        assertEquals(10, cbConfig.getSlidingWindowSize());
+        assertEquals(5, cbConfig.getMinimumNumberOfCalls());
+        assertEquals(50.0f, cbConfig.getFailureRateThreshold());
+
+        AtomicInteger calls = new AtomicInteger();
+        ExternalSource rejecting = new ExternalSource() {
+            @Override
+            public String name() {
+                return "wikidata";
+            }
+
+            @Override
+            public ExternalResult lookup(ExternalQuery query) {
+                calls.incrementAndGet();
+                throw new ExternalSourceException(ExternalSourceException.Kind.UPSTREAM_REJECTED, "HTTP 404");
+            }
+        };
+        ResilientExternalSource resilient = new ResilientExternalSource(rejecting);
+        assertThrows(ExternalSourceException.class,
+                () -> resilient.lookup(new ExternalQuery(ExternalQueryType.PERSON, "Nobody")));
+        assertEquals(1, calls.get());
+    }
+
 }
