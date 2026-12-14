@@ -1,3 +1,4 @@
+
 package com.team.common.error;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -12,6 +13,8 @@ import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -31,6 +34,7 @@ class GlobalExceptionHandlerTest {
     void setUp() {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
+
         mvc = MockMvcBuilders.standaloneSetup(new ThrowingController())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validator)
@@ -73,7 +77,9 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void beanValidationGives400WithFieldErrors() throws Exception {
-        mvc.perform(post("/t/bean").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"\"}"))
+        mvc.perform(post("/t/bean")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.fieldErrors.name").exists())
@@ -82,7 +88,9 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void malformedJsonGives400() throws Exception {
-        mvc.perform(post("/t/bean").contentType(MediaType.APPLICATION_JSON).content("{not json"))
+        mvc.perform(post("/t/bean")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{not json"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
@@ -92,6 +100,25 @@ class GlobalExceptionHandlerTest {
         mvc.perform(get("/t/typed/abc"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "TIMEOUT, 503, EXTERNAL_SERVICE_UNAVAILABLE",
+            "RATE_LIMITED, 503, RATE_LIMIT_EXCEEDED",
+            "CIRCUIT_OPEN, 503, EXTERNAL_SERVICE_UNAVAILABLE",
+            "UPSTREAM_ERROR, 502, EXTERNAL_BAD_GATEWAY",
+            "UPSTREAM_REJECTED, 502, EXTERNAL_BAD_GATEWAY",
+            "INVALID_RESPONSE, 502, EXTERNAL_BAD_GATEWAY",
+            "UNKNOWN_SOURCE, 500, INTERNAL_SERVER_ERROR"
+    })
+    void externalSourceErrorsAreMappedToHttpStatus(
+            String kind, int httpStatus, String code) throws Exception {
+
+        mvc.perform(get("/t/external/" + kind))
+                .andExpect(status().is(httpStatus))
+                .andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.timestamp").exists());
     }
 
     @Test
@@ -108,24 +135,42 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("RATE_LIMIT_EXCEEDED"))
                 .andExpect(jsonPath("$.message").value(
-                        ExternalSourceMessages.friendlyMessage(ExternalSourceException.Kind.RATE_LIMITED)))
+                        ExternalSourceMessages.friendlyMessage(
+                                ExternalSourceException.Kind.RATE_LIMITED)))
                 .andExpect(jsonPath("$.timestamp").exists());
     }
 
     @Test
     void upstreamExternalSourceFailuresGive502WithFriendlyMessage() throws Exception {
         for (String path : new String[] {
-                "/t/external/timeout",
                 "/t/external/upstream-error",
-                "/t/external/invalid-response",
-                "/t/external/unknown-source"
+                "/t/external/upstream-rejected",
+                "/t/external/invalid-response"
         }) {
             mvc.perform(get(path))
                     .andExpect(status().isBadGateway())
-                    .andExpect(jsonPath("$.code").value("EXTERNAL_SERVICE_UNAVAILABLE"))
+                    .andExpect(jsonPath("$.code").value("EXTERNAL_BAD_GATEWAY"))
                     .andExpect(jsonPath("$.message").exists())
                     .andExpect(jsonPath("$.timestamp").exists());
         }
+    }
+
+    @Test
+    void timeoutExternalSourceGives503() throws Exception {
+        mvc.perform(get("/t/external/timeout"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("EXTERNAL_SERVICE_UNAVAILABLE"))
+                .andExpect(jsonPath("$.message").exists())
+                .andExpect(jsonPath("$.timestamp").exists());
+    }
+
+    @Test
+    void unknownExternalSourceGives500() throws Exception {
+        mvc.perform(get("/t/external/unknown-source"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_SERVER_ERROR"))
+                .andExpect(jsonPath("$.message").exists())
+                .andExpect(jsonPath("$.timestamp").exists());
     }
 
     @Test
@@ -137,7 +182,8 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.stackTrace").doesNotExist())
                 .andExpect(jsonPath("$.trace").doesNotExist())
                 .andExpect(result -> Assertions.assertFalse(
-                        result.getResponse().getContentAsString().contains("secret db password")));
+                        result.getResponse().getContentAsString()
+                                .contains("secret db password")));
     }
 
     @RestController
@@ -148,17 +194,20 @@ class GlobalExceptionHandlerTest {
 
         @GetMapping("/not-found")
         void notFound() {
-            throw new NotFoundException(ErrorCode.TEAM_NOT_FOUND, "Team not found");
+            throw new NotFoundException(
+                    ErrorCode.TEAM_NOT_FOUND, "Team not found");
         }
 
         @GetMapping("/conflict")
         void conflict() {
-            throw new ConflictException(ErrorCode.EMAIL_TAKEN, "Email already registered");
+            throw new ConflictException(
+                    ErrorCode.EMAIL_TAKEN, "Email already registered");
         }
 
         @GetMapping("/forbidden")
         void forbidden() {
-            throw new ForbiddenException(ErrorCode.NOT_A_MEMBER, "Not a member");
+            throw new ForbiddenException(
+                    ErrorCode.NOT_A_MEMBER, "Not a member");
         }
 
         @GetMapping("/validation")
@@ -172,10 +221,16 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/typed/{id}")
         void typed(@PathVariable Long id) { }
 
+        @GetMapping("/external/{kind}")
+        void external(@PathVariable ExternalSourceException.Kind kind) {
+            throw new ExternalSourceException(kind, "boom");
+        }
+
         @GetMapping("/external/rate-limited")
         void externalRateLimited() {
             throw new ExternalSourceException(
-                    ExternalSourceException.Kind.RATE_LIMITED, "Rate limit exceeded");
+                    ExternalSourceException.Kind.RATE_LIMITED,
+                    "Rate limit exceeded");
         }
 
         @GetMapping("/external/timeout")
@@ -187,19 +242,29 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/external/upstream-error")
         void externalUpstreamError() {
             throw new ExternalSourceException(
-                    ExternalSourceException.Kind.UPSTREAM_ERROR, "Upstream error");
+                    ExternalSourceException.Kind.UPSTREAM_ERROR,
+                    "Upstream error");
+        }
+
+        @GetMapping("/external/upstream-rejected")
+        void externalUpstreamRejected() {
+            throw new ExternalSourceException(
+                    ExternalSourceException.Kind.UPSTREAM_REJECTED,
+                    "Upstream rejected");
         }
 
         @GetMapping("/external/invalid-response")
         void externalInvalidResponse() {
             throw new ExternalSourceException(
-                    ExternalSourceException.Kind.INVALID_RESPONSE, "Invalid response");
+                    ExternalSourceException.Kind.INVALID_RESPONSE,
+                    "Invalid response");
         }
 
         @GetMapping("/external/unknown-source")
         void externalUnknownSource() {
             throw new ExternalSourceException(
-                    ExternalSourceException.Kind.UNKNOWN_SOURCE, "Unknown source");
+                    ExternalSourceException.Kind.UNKNOWN_SOURCE,
+                    "Unknown source");
         }
 
         @GetMapping("/boom")

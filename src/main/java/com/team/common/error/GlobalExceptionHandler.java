@@ -40,23 +40,36 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleValidation(ValidationException e) {
         return build(HttpStatus.BAD_REQUEST, e);
     }
+@ExceptionHandler(ExternalSourceException.class)
+public ResponseEntity<ErrorResponse> handleExternalSource(ExternalSourceException e) {
+    String friendlyMessage = ExternalSourceMessages.friendlyMessage(e.kind());
 
-    @ExceptionHandler(ExternalSourceException.class)
-    public ResponseEntity<ErrorResponse> handleExternalSource(ExternalSourceException e) {
-        String friendlyMessage = ExternalSourceMessages.friendlyMessage(e.kind());
-        return switch (e.kind()) {
-            case RATE_LIMITED -> {
-                log.warn("External source rate limited: {}", e.getMessage());
-                yield ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                        .body(ErrorResponse.of(ErrorCode.RATE_LIMIT_EXCEEDED, friendlyMessage));
-            }
-            case TIMEOUT, UPSTREAM_ERROR, INVALID_RESPONSE, UNKNOWN_SOURCE -> {
-                log.warn("External source failure: kind={}", e.kind(), e);
-                yield ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                        .body(ErrorResponse.of(ErrorCode.EXTERNAL_SERVICE_UNAVAILABLE, friendlyMessage));
-            }
-        };
+    if (e.kind() == ExternalSourceException.Kind.UNKNOWN_SOURCE) {
+        log.error("External source configuration error: {}", e.getMessage(), e);
+    } else {
+        log.warn("External source error [{}]: {}", e.kind(), e.getMessage());
     }
+
+    return switch (e.kind()) {
+        case RATE_LIMITED -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ErrorResponse.of(ErrorCode.RATE_LIMIT_EXCEEDED, friendlyMessage));
+
+        case TIMEOUT, CIRCUIT_OPEN ->
+                ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .body(ErrorResponse.of(
+                                ErrorCode.EXTERNAL_SERVICE_UNAVAILABLE, friendlyMessage));
+
+        case UPSTREAM_ERROR, UPSTREAM_REJECTED, INVALID_RESPONSE ->
+                ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                        .body(ErrorResponse.of(
+                                ErrorCode.EXTERNAL_BAD_GATEWAY, friendlyMessage));
+
+        case UNKNOWN_SOURCE ->
+                ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .body(ErrorResponse.of(
+                                ErrorCode.INTERNAL_SERVER_ERROR, friendlyMessage));
+    };
+}
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleBeanValidation(MethodArgumentNotValidException e) {
