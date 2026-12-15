@@ -1,10 +1,12 @@
 package com.team.mission.session;
 
 import com.team.mission.api.Action;
+import com.team.mission.api.Applied;
 import com.team.mission.api.ApplyResult;
 import com.team.mission.api.CombineEvidence;
 import com.team.mission.api.InspectItem;
 import com.team.mission.api.Rejected;
+import com.team.mission.api.StepAccepted;
 import com.team.mission.api.SubmitAnswer;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -63,17 +65,18 @@ public class SessionController {
         sessionAccessService.requireMemberAccess(sessionId);
         ApplyResult result = progressService.applyAction(sessionId, action);
 
-        // Όχι τυφλό cast (Rejected): κάθε αποτέλεσμα που δεν είναι απόρριψη
-        // (π.χ. μερική πρόοδος σε sequence) επιστρέφει 200 αντί για 500.
-        if (result instanceof Rejected rejected) {
-            return ResponseEntity.status(statusFor(rejected))
+        // Το ApplyResult είναι sealed: το switch είναι εξαντλητικό, χωρίς default και χωρίς cast.
+        return switch (result) {
+            case Applied applied -> ResponseEntity.ok(queryService.getDetails(sessionId));
+            // Σωστό ενδιάμεσο βήμα sequence: 200 με puzzleId, completedSteps, totalSteps.
+            case StepAccepted accepted -> ResponseEntity.ok(accepted);
+            case Rejected rejected -> ResponseEntity.status(statusFor(rejected))
                     .body(ActionRejectedResponse.from(rejected));
-        }
-        return ResponseEntity.ok(queryService.getDetails(sessionId));
+        };
     }
 
     private static HttpStatus statusFor(Rejected rejected) {
         return switch (rejected.code()) {
             case STAGE_LOCKED -> HttpStatus.FORBIDDEN;
             case ALREADY_REVEALED -> HttpStatus.CONFLICT;
-            case INCORRECT_ANSWER -> HttpStatus.UNPROCESSABLE_CONTENT;
+            case INCORRECT_ANSWER -> HttpStatus.UNPROCESSABLE_CONTEN
