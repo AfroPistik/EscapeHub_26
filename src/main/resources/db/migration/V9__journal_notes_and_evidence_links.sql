@@ -3,7 +3,8 @@ CREATE TABLE journal_notes (
                                session_id  BIGINT        NOT NULL
                                    REFERENCES mission_sessions(id) ON DELETE CASCADE,
                                evidence_id VARCHAR(100),
-                               author_id   BIGINT        NOT NULL,
+                               author_id   BIGINT        NOT NULL
+                                   REFERENCES users(id),
                                content     VARCHAR(2000) NOT NULL,
                                created_at  TIMESTAMP WITH TIME ZONE NOT NULL
 );
@@ -17,7 +18,8 @@ CREATE TABLE evidence_links (
                                 first_evidence_id  VARCHAR(100) NOT NULL,
                                 second_evidence_id VARCHAR(100) NOT NULL,
                                 label              VARCHAR(500),
-                                created_by         BIGINT       NOT NULL,
+                                created_by         BIGINT       NOT NULL
+                                    REFERENCES users(id),
                                 created_at         TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
                                 version            BIGINT       NOT NULL DEFAULT 0,
                                 CONSTRAINT uq_evidence_links_pair
