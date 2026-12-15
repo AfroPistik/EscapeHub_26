@@ -1,4 +1,3 @@
-
 package com.team.puzzle;
 
 import com.team.external.ExternalResult;
@@ -14,9 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Διαβάζει το snapshot ενός γρίφου από το αρχείο {@code snapshots/<puzzleId>.json}
- 
  * του classpath. Προσωρινή υλοποίηση μέχρι το E5-S6 (Squad 3).
- 
  * Αναγνωρίζονται μόνο ασφαλή ids (γράμματα, αριθμοί, «-» και «_»), ώστε ένα id
  * να μη μπορεί να δείξει σε άλλο αρχείο.
  */

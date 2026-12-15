@@ -1,4 +1,3 @@
-
 package com.team.puzzle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,13 +13,11 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-
 class ExternalLookupPuzzleTypeTest {
 
     private static final Instant RETRIEVED_AT = Instant.parse("2026-12-12T15:40:00Z");
     private static final ExternalQuery QUERY = new ExternalQuery(ExternalQueryType.PERSON, "Mary Shelley");
 
-  
     private static final ExternalEntity PERSON = new ExternalEntity("Q47152", "Mary Shelley", "",
             Map.of("spouse", List.of("Percy Bysshe Shelley")));
     private static final ExternalEntity BOOK = new ExternalEntity("book-1", "Frankenstein", "",
@@ -31,9 +28,7 @@ class ExternalLookupPuzzleTypeTest {
         case "book-puzzle" -> Optional.of(new ExternalResult("openlibrary", QUERY, List.of(BOOK), RETRIEVED_AT));
         case "empty-puzzle" -> Optional.of(new ExternalResult("wikidata", QUERY, List.of(), RETRIEVED_AT));
         default -> Optional.empty();
-      
     };
-  
 
     private final ExternalLookupPuzzleType type = new ExternalLookupPuzzleType(snapshots);
     private final PuzzleContext spouseContext = new PuzzleContext(1L, 2L, "spouse-puzzle");

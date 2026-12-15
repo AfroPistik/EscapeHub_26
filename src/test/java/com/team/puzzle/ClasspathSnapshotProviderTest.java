@@ -1,9 +1,7 @@
-
 package com.team.puzzle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 
 import com.team.external.ExternalEntity;
 import com.team.external.ExternalResult;
@@ -13,7 +11,6 @@ import org.junit.jupiter.api.Test;
 class ClasspathSnapshotProviderTest {
 
     private final ClasspathSnapshotProvider provider = new ClasspathSnapshotProvider();
-  
 
     @Test
     void readsExistingSnapshotFromClasspath() {
@@ -25,7 +22,6 @@ class ClasspathSnapshotProviderTest {
         assertEquals(List.of("Percy Bysshe Shelley"), person.values("spouse"));
     }
 
-  
     @Test
     void unknownPuzzleGivesEmpty() {
         assertTrue(provider.forPuzzle("no-such-puzzle").isEmpty());

@@ -1,4 +1,3 @@
-
 package com.team.puzzle;
 
 import com.team.external.ExternalEntity;
@@ -6,7 +5,6 @@ import com.team.external.ExternalResult;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-
 
 /**
  * Απάντηση της αναζήτησης ενός παίκτη σε εξωτερική πηγή (Wikidata, Open Library).
@@ -17,8 +15,6 @@ import java.util.Map;
  * @param retrievedAt πότε λήφθηκε η απάντηση
  * @param results     τα αποτελέσματα· κενή λίστα αν δεν βρέθηκε τίποτα
  */
-
-
 public record LookupResponse(String source, String type, String term, Instant retrievedAt, List<Item> results) {
 
     public LookupResponse {

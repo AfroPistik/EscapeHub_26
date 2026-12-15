@@ -1,8 +1,6 @@
-
 package com.team.common.error;
 
 public enum ErrorCode {
-    
     // generic (same as the OpenAPI draft)
     VALIDATION_ERROR,
     METHOD_NOT_ALLOWED,
@@ -16,11 +14,9 @@ public enum ErrorCode {
     EMAIL_TAKEN,
     USERNAME_TAKEN,
     INVALID_CREDENTIALS,
-
     // external sources & rate limiting
     RATE_LIMIT_EXCEEDED,
     EXTERNAL_SERVICE_UNAVAILABLE,
-
     // teams
     TEAM_NOT_FOUND,
     USER_NOT_FOUND,
@@ -32,16 +28,8 @@ public enum ErrorCode {
 
     // external sources
     EXTERNAL_BAD_GATEWAY,
-
     // journal
     EVIDENCE_NOT_REVEALED,
     EVIDENCE_ALREADY_IN_JOURNAL,
-
-    
-    // external lookup
-    EXTERNAL_SOURCE_TIMEOUT,
-    EXTERNAL_SOURCE_RATE_LIMITED,
-    EXTERNAL_SOURCE_ERROR,
-
     SESSION_NOT_ACTIVE
 }

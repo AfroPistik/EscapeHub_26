@@ -1,4 +1,3 @@
-
 package com.team.puzzle;
 
 import com.team.external.ExternalResult;
@@ -13,7 +12,5 @@ import java.util.Optional;
 public interface SnapshotProvider {
 
     /** Το snapshot του γρίφου, ή κενό αν δεν υπάρχει. */
-    
     Optional<ExternalResult> forPuzzle(String puzzleId);
 }
-

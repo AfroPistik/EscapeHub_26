@@ -1,4 +1,3 @@
-
 package com.team.puzzle;
 
 import com.team.external.ExternalEntity;
@@ -38,7 +37,6 @@ public class ExternalLookupPuzzleType implements PuzzleType {
     public String name() {
         return NAME;
     }
-  
 
     @Override
     public PuzzleResult evaluate(Map<String, Object> puzzleConfig, String answer, PuzzleContext context) {

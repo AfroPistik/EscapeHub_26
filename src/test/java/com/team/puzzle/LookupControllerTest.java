@@ -1,4 +1,3 @@
-
 package com.team.puzzle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -52,7 +51,6 @@ class LookupControllerTest {
     }
 
     @Test
-  
     void termIsStrippedBeforeTheLookup() {
         controller.lookup(SESSION_ID, "wikidata", ExternalQueryType.PERSON, "  Mary Shelley \n");
 
@@ -60,7 +58,6 @@ class LookupControllerTest {
     }
 
     @Test
-  
     void sourceNameIgnoresCase() {
         LookupResponse response = controller.lookup(SESSION_ID, "WikiData", ExternalQueryType.PERSON, "Mary Shelley");
 
@@ -68,7 +65,6 @@ class LookupControllerTest {
     }
 
     @Test
-  
     void noMatchGivesAnEmptyList() {
         LookupResponse response = controller.lookup(SESSION_ID, "wikidata", ExternalQueryType.PERSON, "Nobody");
 
@@ -76,7 +72,6 @@ class LookupControllerTest {
     }
 
     @Test
-  
     void blankTermIsRejectedWithoutCallingTheSource() {
         assertThrows(ValidationException.class,
                 () -> controller.lookup(SESSION_ID, "wikidata", ExternalQueryType.PERSON, "   "));
@@ -86,7 +81,6 @@ class LookupControllerTest {
     }
 
     @Test
-  
     void termLongerThanTheLimitIsRejected() {
         String tooLong = "a".repeat(LookupController.MAX_TERM_LENGTH + 1);
 
@@ -106,16 +100,13 @@ class LookupControllerTest {
     }
 
     @Test
-  
-    void unknownSourceIsReportedAsUnknownSource() {
-        ExternalSourceException error = assertThrows(ExternalSourceException.class,
+    void unknownSourceIsAClientError() {
+        assertThrows(ValidationException.class,
                 () -> controller.lookup(SESSION_ID, "nowhere", ExternalQueryType.PERSON, "Mary Shelley"));
-
-        assertEquals(ExternalSourceException.Kind.UNKNOWN_SOURCE, error.kind());
+        assertTrue(wikidata.calls().isEmpty());
     }
 
     @Test
-  
     void nonMemberIsRejectedBeforeAnyLookup() {
         access.failure = new ForbiddenException(ErrorCode.NOT_A_MEMBER, "User is not a member of this team");
 
@@ -125,7 +116,6 @@ class LookupControllerTest {
     }
 
     @Test
-  
     void sourceFailureIsPassedOn() {
         wikidata.failWith(new ExternalSourceException(ExternalSourceException.Kind.TIMEOUT, "slow"));
 
@@ -134,7 +124,8 @@ class LookupControllerTest {
 
         assertEquals(ExternalSourceException.Kind.TIMEOUT, error.kind());
     }
-        @Test
+
+    @Test
     void missingSourceIsRejectedWithoutCallingTheSource() {
         assertThrows(ValidationException.class,
                 () -> controller.lookup(SESSION_ID, null, ExternalQueryType.PERSON, "Mary Shelley"));
@@ -158,7 +149,6 @@ class LookupControllerTest {
     }
 
     /** Ψεύτικος έλεγχος πρόσβασης: καταγράφει τις session και προαιρετικά πετάει σφάλμα. */
-    
     private static final class FakeSessionAccess extends SessionAccessService {
 
         private final List<Long> checkedSessions = new ArrayList<>();
@@ -175,8 +165,6 @@ class LookupControllerTest {
                 throw failure;
             }
             return null;
-          
         }
     }
-  
 }

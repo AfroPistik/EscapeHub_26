@@ -35,12 +35,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Αν προστεθεί νέο endpoint κάτω από /api/sessions και δεν μπει στη λίστα ENDPOINTS,
  * αποτυγχάνει το everySessionEndpointIsCoveredByThisTest.
  */
-
 class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
 
     record Endpoint(String method, String path, String body) {
         @Override
-            
         public String toString() {
             return method + " " + path;
         }
@@ -57,8 +55,6 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
             new Endpoint("POST", "/api/sessions/{id}/journal", "{\"evidenceId\":\"ev-a\"}"),
             new Endpoint("GET", "/api/sessions/{id}/journal", null),
             new Endpoint("GET", "/api/sessions/{id}/lookup", null));
-
-        
 
     static Stream<Endpoint> endpoints() {
         return ENDPOINTS.stream();
@@ -115,7 +111,6 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
     }
 
     @ParameterizedTest
-    
     @MethodSource("endpoints")
     void nonMember_isForbidden(Endpoint endpoint) throws Exception {
         long sessionId = createSessionOfAlicesTeam();
@@ -126,7 +121,6 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
     }
 
     @ParameterizedTest
-    
     @MethodSource("endpoints")
     void unknownSession_isNotFound(Endpoint endpoint) throws Exception {
         createSessionOfAlicesTeam();
@@ -137,7 +131,6 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
     }
 
     @ParameterizedTest
-    
     @MethodSource("endpoints")
     void withoutLogin_isUnauthorized(Endpoint endpoint) throws Exception {
         mvc.perform(build(endpoint, 1L, null))
@@ -146,7 +139,6 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    
     void everySessionEndpointIsCoveredByThisTest() {
         Set<String> registered = new TreeSet<>();
         for (RequestMappingInfo info : handlerMapping.getHandlerMethods().keySet()) {
@@ -175,5 +167,4 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
                 "Υπάρχει endpoint κάτω από /api/sessions που δεν είναι στη λίστα ENDPOINTS. "
                         + "Πρόσθεσέ το και βεβαιώσου ότι καλεί requireMemberAccess.");
     }
-    
 }

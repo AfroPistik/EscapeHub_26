@@ -1,4 +1,3 @@
-
 openapi: 3.0.3
 info:
   title: EscapeHub API
@@ -16,19 +15,19 @@ components:
       in: cookie
       name: JSESSIONID
 
-  responses:
-    ServiceUnavailable:
-      description: An external source is temporarily unavailable (EXTERNAL_SERVICE_UNAVAILABLE)
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    BadGateway:
-      description: An external source returned an error or an invalid response (EXTERNAL_BAD_GATEWAY)
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+      responses:
+        ServiceUnavailable:
+          description: An external source is temporarily unavailable (EXTERNAL_SERVICE_UNAVAILABLE)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        BadGateway:
+          description: An external source returned an error or an invalid response (EXTERNAL_BAD_GATEWAY)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   schemas:
     UserResponse:
@@ -101,6 +100,7 @@ components:
           enum:
             - OWNER
             - MEMBER
+
         joinedAt:
           type: string
           format: date-time
@@ -134,6 +134,7 @@ components:
         startedAt:
           type: string
           format: date-time
+
 
     SessionDetailsResponse:
       type: object
@@ -183,6 +184,7 @@ components:
           items:
             type: string
 
+
     AnswerRequest:
       type: object
       required:
@@ -216,11 +218,6 @@ components:
           items:
             type: string
           example: [ev-letter, ev-map]
-
-    LookupResponse:
-      type: object
-      description: Result of an external-source lookup. Never contains internal error details of the external source.
-      additionalProperties: true
 
     ActionRejectedResponse:
       type: object
@@ -308,6 +305,50 @@ components:
           type: integer
           example: 60
 
+    LookupItem:
+      type: object
+      description: One search result (a person or a book) with its properties from the external source
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        properties:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LookupResponse:
+      type: object
+      required:
+        - source
+        - type
+        - term
+        - retrievedAt
+        - results
+      properties:
+        source:
+          type: string
+          example: wikidata
+        type:
+          type: string
+          enum:
+            - PERSON
+            - BOOK
+        term:
+          type: string
+          example: Mary Shelley
+        retrievedAt:
+          type: string
+          format: date-time
+        results:
+          type: array
+          description: Empty when nothing was found
+          items:
+            $ref: '#/components/schemas/LookupItem'
     ErrorResponse:
       type: object
       required:
@@ -337,13 +378,8 @@ components:
             - ALREADY_MEMBER
             - OWNER_CANNOT_LEAVE
             - OWNER_CANNOT_REMOVE_SELF
+            - EXTERNAL_SERVICE_UNAVAILABLE
             - EXTERNAL_BAD_GATEWAY
-            - EVIDENCE_NOT_REVEALED
-            - EVIDENCE_ALREADY_IN_JOURNAL
-            - EXTERNAL_SOURCE_TIMEOUT
-            - EXTERNAL_SOURCE_RATE_LIMITED
-            - EXTERNAL_SOURCE_ERROR
-            - SESSION_NOT_ACTIVE
           description: Application error code. Must match ErrorCode.java.
         message:
           type: string
@@ -449,6 +485,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+
   /users/me:
     get:
       summary: Get current authenticated user profile
@@ -500,12 +537,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
         '401':
           description: Not authenticated
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
         '403':
           description: User is not the OWNER of the team (FORBIDDEN) or is not a member of it (NOT_A_MEMBER)
           content:
@@ -773,8 +812,8 @@ paths:
 
   /sessions/{id}/lookup:
     get:
-      summary: Look up information in an external source for a puzzle
-      description: "Required access: Member of the session's team. Internal error details of the external source are never exposed."
+      summary: Look up a person or a book in an external source
+      description: "Required access: Member of the session's team. Searches a public source (Wikidata or Open Library) so the player can solve external-lookup puzzles. The puzzle answer is submitted separately to POST /sessions/{id}/answers and is checked against the stored snapshot, not against this live result."
       security:
         - sessionAuth: []
       parameters:
@@ -787,27 +826,37 @@ paths:
         - name: source
           in: query
           required: true
+          description: External source, case-insensitive
           schema:
             type: string
+            enum:
+              - wikidata
+              - openlibrary
         - name: type
           in: query
           required: true
           schema:
             type: string
+            enum:
+              - PERSON
+              - BOOK
         - name: term
           in: query
           required: true
+          description: Search term, 1 to 200 characters after trimming
           schema:
             type: string
+            minLength: 1
+            maxLength: 200
       responses:
         '200':
-          description: Lookup result
+          description: Search results (the list is empty when nothing was found)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LookupResponse'
         '400':
-          description: Missing or invalid source, type or term (VALIDATION_ERROR)
+          description: Missing or invalid parameter, or unsupported source (VALIDATION_ERROR)
           content:
             application/json:
               schema:
@@ -819,7 +868,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: User is not a member of the session's team (NOT_A_MEMBER)
+          description: Not a member of the session's team (NOT_A_MEMBER)
           content:
             application/json:
               schema:
@@ -830,25 +879,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '429':
-          description: The external source rate-limited the request (EXTERNAL_SOURCE_RATE_LIMITED)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '502':
-          description: The external source returned an error or an invalid response (EXTERNAL_SOURCE_ERROR)
+          description: The external source returned an error or an invalid response (EXTERNAL_BAD_GATEWAY)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '504':
-          description: The external source timed out (EXTERNAL_SOURCE_TIMEOUT)
+        '503':
+          description: Too many requests (RATE_LIMIT_EXCEEDED) or the external source is temporarily unavailable (EXTERNAL_SERVICE_UNAVAILABLE)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-
   /teams:
     post:
       summary: Create a new team
@@ -1143,6 +1185,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+
   /missions:
     get:
       summary: List available missions
@@ -1196,4 +1239,3 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-                
