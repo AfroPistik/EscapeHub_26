@@ -31,8 +31,8 @@ public enum ErrorCode {
     // journal
     EVIDENCE_NOT_REVEALED,
     EVIDENCE_ALREADY_IN_JOURNAL,
- feature/E6-S2-external-lookup-puzzle
-    SESSION_NOT_ACTIVE,
+
+
     
     // external lookup
     EXTERNAL_SOURCE_TIMEOUT,
