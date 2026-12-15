@@ -30,32 +30,3 @@ public class SessionController {
     public SessionController(SessionAccessService sessionAccessService,
                              MissionSessionQueryService queryService,
                              MissionProgressService progressService) {
-        this.sessionAccessService = sessionAccessService;
-        this.queryService = queryService;
-        this.progressService = progressService;
-    }
-
-    /** Συνέχιση αποστολής: η session με την αποθηκευμένη πρόοδο. 404 αν δεν υπάρχει, 403 αν δεν είσαι μέλος. */
-    @GetMapping("/{id}")
-    public SessionDetailsResponse get(@PathVariable long id) {
-        sessionAccessService.requireMemberAccess(id);
-        return queryService.getDetails(id);
-    }
-
-    @PostMapping("/{id}/answers")
-    public ResponseEntity<?> answer(@PathVariable long id, @Valid @RequestBody AnswerRequest request) {
-        return perform(id, new SubmitAnswer(request.puzzleId(), request.answer()));
-    }
-
-    @PostMapping("/{id}/inspect")
-    public ResponseEntity<?> inspect(@PathVariable long id, @Valid @RequestBody InspectRequest request) {
-        return perform(id, new InspectItem(request.itemId()));
-    }
-
-    @PostMapping("/{id}/combine")
-    public ResponseEntity<?> combine(@PathVariable long id, @Valid @RequestBody CombineRequest request) {
-        return perform(id, new CombineEvidence(request.evidenceIds()));
-    }
-
-    /**
-     * Κοινή ροή κάθε ενέργειας: έλεγχος μέλους, εφαρμογή μέσω της
