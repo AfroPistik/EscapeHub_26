@@ -104,9 +104,11 @@ class JsonMissionDefinitionProviderTest {
         MissionDefinition villa = providerFrom(JsonMissionDefinitionProvider.DEFAULT_LOCATION)
                 .findById("villa-diodati").orElseThrow();
 
-        assertEquals(3, villa.stages().size());
+        assertEquals(4, villa.stages().size());
         assertEquals(4, villa.puzzles().size());
-        assertEquals(3, villa.rules().size());
+        assertEquals(4, villa.rules().size());
         assertEquals(Set.of("stage-letter", "stage-book", "stage-portrait"), villa.initialUnlockedStageIds());
+        assertTrue(villa.rules().contains(
+                new RequiresAll("r-final-archive", "final-archive", Set.of("geneva-1816", "person", "book"))));
     }
 }

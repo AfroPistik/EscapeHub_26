@@ -72,6 +72,12 @@
       "title": "Διαδρομή Πορτρέτου",
       "connectedStageIds": [],
       "requiredPuzzleIds": ["portrait-identify", "portrait-spouse"]
+    },
+    {
+      "id": "final-archive",
+      "title": "Τελικό αρχείο",
+      "connectedStageIds": [],
+      "requiredPuzzleIds": []
     }
   ],
   "puzzles": [
@@ -122,6 +128,12 @@
       "id": "rule-reveal-person",
       "targetEvidenceId": "person",
       "conditionPuzzleId": "portrait-spouse"
+    },
+    {
+      "type": "REQUIRES_ALL",
+      "id": "r-final-archive",
+      "targetStageId": "final-archive",
+      "requiredEvidenceIds": ["geneva-1816", "person", "book"]
     }
   ],
   "initialUnlockedStageIds": ["stage-letter", "stage-book", "stage-portrait"],
