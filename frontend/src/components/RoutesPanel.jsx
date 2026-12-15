@@ -1,5 +1,7 @@
 // T1: διαδρομές, πρόοδος και στοιχεία της αποστολής.
-export default function RoutesPanel({ routes, session, inJournalIds, onAddToJournal, addingId }) {
+export default function RoutesPanel({
+  routes, routesError, session, inJournalIds, onAddToJournal, addingId, readOnly = false,
+}) {
   const percent = session.progressPercent
 
   return (
@@ -12,7 +14,9 @@ export default function RoutesPanel({ routes, session, inJournalIds, onAddToJour
       </p>
 
       <h3>Διαδρομές</h3>
-      {routes.length === 0 ? (
+      {routesError ? (
+        <p role="alert">{routesError}</p>
+      ) : routes.length === 0 ? (
         <p>Δεν υπάρχουν διαδρομές.</p>
       ) : (
         <ul>
@@ -38,7 +42,7 @@ export default function RoutesPanel({ routes, session, inJournalIds, onAddToJour
                 <button
                   type="button"
                   onClick={() => onAddToJournal(evId)}
-                  disabled={added || addingId === evId}
+                  disabled={added || readOnly || addingId === evId}
                 >
                   {added ? 'Στο ημερολόγιο' : addingId === evId ? 'Προσθήκη...' : 'Προσθήκη στο ημερολόγιο'}
                 </button>

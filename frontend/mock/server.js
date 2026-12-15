@@ -175,9 +175,14 @@ const sessions = {
 }
 const journals = { 1: [] }
 let nextEntryId = 1
-const PUZZLES = { 'portrait-identify': 'mary shelley', 'villa-diodati-lookup-1816': 'geneva' }
+const PUZZLES = {
+  'book-prometheus': 'frankenstein',
+  'villa-diodati-lookup-1816': 'geneva',
+  'portrait-identify': 'mary shelley',
+  'portrait-spouse': 'percy bysshe shelley',
+}
 
-const percent = s => Math.round((s.solvedPuzzleIds.length / 4) * 100)
+const percent = s => Math.round((s.solvedPuzzleIds.length / Object.keys(PUZZLES).length) * 100)
 const details = s => ({ ...s, progressPercent: percent(s) })
 
 function requireSession(req, res, next) {
@@ -212,6 +217,9 @@ app.get('/api/sessions/:id/journal', requireAuth, requireSession, (req, res) =>
 
 app.post('/api/sessions/:id/journal', requireAuth, requireSession, (req, res) => {
   const s = req.session
+    if (s.status !== 'ACTIVE') {
+      return fail(res, 409, 'SESSION_NOT_ACTIVE', 'Η αποστολή δεν είναι ενεργή')
+    }
   const evidenceId = (req.body?.evidenceId || '').trim()
   if (!s.revealedEvidenceIds.includes(evidenceId)) {
     return fail(res, 422, 'EVIDENCE_NOT_REVEALED', `Το στοιχείο '${evidenceId}' δεν έχει αποκαλυφθεί`)
@@ -228,13 +236,18 @@ app.post('/api/sessions/:id/journal', requireAuth, requireSession, (req, res) =>
 app.post('/api/sessions/:id/answers', requireAuth, requireSession, (req, res) => {
   const s = req.session
   const { puzzleId = '', answer = '' } = req.body || {}
+  if (s.status !== 'ACTIVE') return fail(res, 409, 'MISSION_NOT_ACTIVE', 'Mission not active')
   if (!(puzzleId in PUZZLES)) return fail(res, 404, 'PUZZLE_NOT_FOUND', 'Puzzle not found')
   if (s.solvedPuzzleIds.includes(puzzleId)) return fail(res, 409, 'PUZZLE_ALREADY_SOLVED', 'Already solved')
   if (answer.trim().toLowerCase() !== PUZZLES[puzzleId]) {
     return fail(res, 422, 'INCORRECT_ANSWER', 'Incorrect answer')
   }
-  s.solvedPuzzleIds.push(puzzleId)
-  res.json(details(s))
+s.solvedPuzzleIds.push(puzzleId)
+if (s.solvedPuzzleIds.length === Object.keys(PUZZLES).length) {
+  s.status = 'COMPLETED' // όλοι οι γρίφοι λυμένοι: η αποστολή ολοκληρώνεται
+  s.completedAt = new Date().toISOString()
+}
+res.json(details(s))
 })
 // Μέλη ομάδας (το χρησιμοποιεί το πάνελ ημερολογίου για τα ονόματα)
 app.get('/api/teams/:id/members', requireAuth, (req, res) => {

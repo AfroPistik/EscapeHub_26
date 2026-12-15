@@ -17,8 +17,8 @@ test('429, 502 και 503 δίνουν φιλικό μήνυμα και όχι �
 })
 
 test('μήνυμα της εφαρμογής διατηρείται όταν ο κωδικός δεν είναι γνωστός', () => {
-    expect(friendlyMessage(400, { code: 'INVALID_INVITE_CODE', message: 'Ο κωδικός πρόσκλησης είναι άκυρος.' }))
-        .toBe('Ο κωδικός πρόσκλησης είναι άκυρος.')
+       expect(friendlyMessage(400, { code: 'SOME_UNMAPPED_CODE', message: 'Ο κωδικός πρόσκλησης είναι άκυρος.' }))
+            .toBe('Ο κωδικός πρόσκλησης είναι άκυρος.')
 })
 
 test('κάθε άλλο σφάλμα server δίνει γενικό μήνυμα', () => {
@@ -36,4 +36,10 @@ test('403 NOT_A_MEMBER δίνει φιλικό ελληνικό μήνυμα κ�
 test('κωδικοί ημερολογίου και απορρίψεων γρίφων έχουν φιλικό μήνυμα', () => {
     expect(friendlyMessage(409, { code: 'EVIDENCE_ALREADY_IN_JOURNAL', message: 'x' })).toContain('ημερολόγιο')
     expect(friendlyMessage(422, { code: 'INCORRECT_ANSWER', message: 'x' })).toContain('Λάθος απάντηση')
+})
+test('NOT_FOUND και FORBIDDEN δίνουν ελληνικό μήνυμα και όχι το αγγλικό του backend', () => {
+    expect(friendlyMessage(404, { code: 'NOT_FOUND', message: 'Session not found' }))
+        .toBe('Δεν βρέθηκε αυτό που ζήτησες.')
+    expect(friendlyMessage(403, { code: 'FORBIDDEN', message: 'Access denied' }))
+        .toBe('Δεν έχεις δικαίωμα να κάνεις αυτή την ενέργεια.')
 })

@@ -17,7 +17,7 @@ export const panels = [
     // Το React Router δίνει προτεραιότητα στο στατικό /teams/join έναντι του /teams/:id.
     { id: 'team-join', path: '/teams/join', title: 'Ένταξη με κωδικό', element: <JoinTeamPage />, nav: true },
     { id: 'team-detail', path: '/teams/:id', title: 'Ομάδα', element: <TeamDetailPage /> },
-    { id: 'mission', path: '/sessions/:id', title: 'Αποστολή', element: <MissionPage /> },
+    { id: 'mission', path: '/sessions/:id', title: 'Αποστολή', element: <MissionPage />, nav: false },
     // Κατάλογος: προστίθεται στο Μέρος 2
 ]
 

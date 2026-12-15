@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { sessionsApi } from '../api/sessionsApi'
@@ -45,6 +45,127 @@ describe('MissionPage', () => {
     sessionsApi.getJournal.mockResolvedValue(JOURNAL)
     teamsApi.getMembers.mockResolvedValue([{ userId: 10, username: 'maria' }, { userId: 11, username: 'nikos' }])
   })
+
+describe('MissionPage: διορθώσεις review', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    sessionsApi.getSession.mockResolvedValue(SESSION)
+    sessionsApi.getRoutes.mockResolvedValue(ROUTES)
+    sessionsApi.getJournal.mockResolvedValue(JOURNAL)
+    teamsApi.getMembers.mockResolvedValue([{ userId: 10, username: 'maria' }, { userId: 11, username: 'nikos' }])
+  })
+
+  it('το 404 της session δείχνει ελληνικό μήνυμα και όχι το αγγλικό του backend', async () => {
+    sessionsApi.getSession.mockRejectedValue(
+      new ApiError(404, { code: 'NOT_FOUND', message: 'Session not found' }))
+    renderPage()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Δεν βρέθηκε αυτό που ζήτησες.')
+    expect(alert).not.toHaveTextContent('Session not found')
+  })
+
+  it('αν αποτύχει μόνο η ανανέωση μετά από σωστή απάντηση, η φόρμα δείχνει επιτυχία', async () => {
+    sessionsApi.submitAnswer.mockResolvedValue({})
+    renderPage()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Κωδικός γρίφου'), 'portrait-identify')
+    await user.type(screen.getByLabelText('Απάντηση'), 'Mary Shelley')
+    sessionsApi.getSession.mockRejectedValue(new ApiError(500, { message: 'boom' }))
+    await user.click(screen.getByRole('button', { name: 'Υποβολή' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Σωστή απάντηση!')
+    expect(screen.getByRole('alert')).toHaveTextContent('Η απάντηση καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε.')
+  })
+
+  it('το ημερολόγιο δείχνει τις καταχωρήσεις όπως τις επέστρεψε το API, χωρίς δεύτερη ταξινόμηση', async () => {
+    // Σειρά που δεν συμπίπτει ούτε με το id ούτε με το createdAt
+    sessionsApi.getJournal.mockResolvedValue([
+      { id: 5, sessionId: 7, evidenceId: 'person', addedByUserId: 11, createdAt: '2026-01-01T12:00:00Z' },
+      { id: 2, sessionId: 7, evidenceId: 'book', addedByUserId: 10, createdAt: '2026-01-01T09:00:00Z' },
+      { id: 9, sessionId: 7, evidenceId: 'ev-portrait', addedByUserId: 10, createdAt: '2026-01-01T10:00:00Z' },
+    ])
+    renderPage()
+    const journal = (await screen.findByRole('heading', { name: /Ημερολόγιο \(3\)/ })).closest('section')
+    const items = within(journal).getAllByRole('listitem')
+    expect(items.map(li => li.querySelector('strong').textContent)).toEqual(['person', 'book', 'ev-portrait'])
+  })
+
+  it('στοιχείο που είναι ήδη στο ημερολόγιο έχει απενεργοποιημένο κουμπί «Στο ημερολόγιο»', async () => {
+    renderPage() // τα book και person είναι και αποκαλυμμένα και στο ημερολόγιο
+    const buttons = await screen.findAllByRole('button', { name: 'Στο ημερολόγιο' })
+    expect(buttons).toHaveLength(2)
+    buttons.forEach(b => expect(b).toBeDisabled())
+    expect(screen.queryByRole('button', { name: 'Προσθήκη στο ημερολόγιο' })).not.toBeInTheDocument()
+  })
+
+  it('κλειδωμένη διαδρομή εμφανίζεται ως κλειδωμένη', async () => {
+    sessionsApi.getRoutes.mockResolvedValue([
+      { stageId: 'stage-final', title: 'Τελική Διαδρομή', unlocked: false, completed: false, solvedPuzzles: 0, totalPuzzles: 1 },
+    ])
+    renderPage()
+    expect(await screen.findByText(/Τελική Διαδρομή — 0\/1 γρίφοι \(κλειδωμένη\)/)).toBeInTheDocument()
+  })
+
+  it('ολοκληρωμένη αποστολή: φόρμα και κουμπιά προσθήκης είναι απενεργοποιημένα', async () => {
+    sessionsApi.getSession.mockResolvedValue({ ...SESSION, status: 'COMPLETED', progressPercent: 100 })
+    sessionsApi.getJournal.mockResolvedValue([])
+    renderPage()
+    expect(await screen.findByRole('status')).toHaveTextContent('Η αποστολή ολοκληρώθηκε.')
+    expect(screen.getByLabelText('Κωδικός γρίφου')).toBeDisabled()
+    expect(screen.getByLabelText('Απάντηση')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Υποβολή' })).toBeDisabled()
+    screen.getAllByRole('button', { name: 'Προσθήκη στο ημερολόγιο' }).forEach(b => expect(b).toBeDisabled())
+  })
+
+  it('άγνωστη κατάσταση δεν εμφανίζει «ολοκληρώθηκε»', async () => {
+    sessionsApi.getSession.mockResolvedValue({ ...SESSION, status: 'SOMETHING_NEW' })
+    renderPage()
+    await screen.findByRole('heading', { name: /Αποστολή:/ })
+    expect(screen.queryByText('Η αποστολή ολοκληρώθηκε.')).not.toBeInTheDocument()
+  })
+
+  it('EVIDENCE_NOT_REVEALED (422) στην προσθήκη δείχνει φιλικό μήνυμα', async () => {
+    sessionsApi.getJournal.mockResolvedValueOnce([])
+    sessionsApi.addJournalEntry.mockRejectedValue(
+      new ApiError(422, { code: 'EVIDENCE_NOT_REVEALED', message: "Το στοιχείο 'book' δεν έχει αποκαλυφθεί" }))
+    renderPage()
+    const user = userEvent.setup()
+    await user.click((await screen.findAllByRole('button', { name: 'Προσθήκη στο ημερολόγιο' }))[0])
+    expect(await screen.findByText('Αυτό το στοιχείο δεν έχει αποκαλυφθεί ακόμα.')).toBeInTheDocument()
+  })
+
+  it('αν αποτύχουν οι διαδρομές, μένουν τα υπόλοιπα πάνελ', async () => {
+    sessionsApi.getRoutes.mockRejectedValue(new ApiError(500, { message: 'boom' }))
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Προέκυψε πρόβλημα στον διακομιστή')
+    expect(screen.getByRole('heading', { name: /Ημερολόγιο \(2\)/ })).toBeInTheDocument()
+    expect(screen.getByText('40%')).toBeInTheDocument()
+  })
+
+  it('παλιά απάντηση για άλλη session δεν γράφει στην οθόνη μετά την αλλαγή id', async () => {
+    let resolveOld
+    sessionsApi.getSession.mockImplementation(id =>
+      id === '7'
+        ? new Promise(resolve => { resolveOld = () => resolve({ ...SESSION, missionId: 'old-mission' }) })
+        : Promise.resolve({ ...SESSION, id: 8, missionId: 'new-mission' }))
+    render(
+      <MemoryRouter initialEntries={['/sessions/7']}>
+        <Routes>
+          <Route
+            path="/sessions/:id"
+            element={<><Link to="/sessions/8">άλλη</Link><MissionPage /></>}
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('link', { name: 'άλλη' }))
+    expect(await screen.findByRole('heading', { name: 'Αποστολή: new-mission' })).toBeInTheDocument()
+    resolveOld()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(screen.getByRole('heading', { name: 'Αποστολή: new-mission' })).toBeInTheDocument()
+    expect(screen.queryByText(/old-mission/)).not.toBeInTheDocument()
+  })
+})
 
   it('εμφανίζει διαδρομές, στοιχεία, γρίφους και πρόοδο', async () => {
     renderPage()
