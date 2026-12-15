@@ -69,10 +69,13 @@ $env:APP_VERSION="0.3.0"; docker compose up
 - Ανάγνωση: `SnapshotFirstResolver.resolve(puzzleId)`. Fallback σε ζωντανή κλήση μόνο όταν δεν υπάρχει snapshot.
 - Επικύρωση: `SnapshotFirstResolver.checkAgainstLive(puzzleId)` συγκρίνει με το API χωρίς να αλλάζει το αποτέλεσμα.
 - Ανανέωση (από τη ρίζα του project):
+  * Το εργαλείο ανανεώνει μόνο οντότητες που υπάρχουν ήδη στο snapshot (ίδιο id) και δεν γράφει όταν η live απάντηση θα έσβηνε οντότητα ή ιδιότητα. Snapshots με `"refreshable": false` (χειροκίνητες λίστες, π.χ. villa-diodati) παραλείπονται.
+  * Το `checkAgainstLive` συγκρίνει με τους ίδιους κανόνες. Περνά από το μητρώο πηγών, άρα μπορεί να εξυπηρετηθεί από την cache τους (έως 10 λεπτά).
 
   ```
   ./mvnw -q compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java "-Dexec.mainClass=com.team.external.SnapshotRefreshTool" "-Dexec.args=--puzzle=portrait-spouse"
   ```
+  Το εργαλείο δεν γράφει αν χάνεται οντότητα ή ιδιότητα, και παραλείπει snapshots με "refreshable": false.
 
   Χωρίς `--write` είναι dry-run. Με `--write` γράφει τα αρχεία. Έλεγξε το `git diff` πριν το commit. Στο IntelliJ τρέχεις την κλάση `SnapshotRefreshTool` με Program arguments `--puzzle=<id> [--write]`.
 

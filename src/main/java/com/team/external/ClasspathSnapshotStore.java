@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -55,6 +56,8 @@ public final class ClasspathSnapshotStore implements SnapshotStore {
             return Optional.of(mapper.readValue(in, ExternalResult.class));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read snapshot " + puzzleId, e);
+        } catch (JacksonException e) {
+            throw new IllegalStateException("Invalid snapshot '" + puzzleId + "': " + e.getMessage(), e);
         }
     }
 }

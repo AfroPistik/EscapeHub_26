@@ -1,11 +1,8 @@
 package com.team.external;
 
-import java.util.Map;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
-import java.util.TreeMap;
-import java.util.TreeSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -37,7 +34,7 @@ public final class SnapshotFirstResolver {
     /** Αποτέλεσμα σύγκρισης snapshot με τη ζωντανή απάντηση. */
     public enum LiveStatus { MATCH, DIFFERS, UNAVAILABLE }
 
-    /** live είναι null όταν το status είναι UNAVAILABLE. */
+    /** live είναι null όταν το status είναι UNAVAILABLE. Περιέχει ολόκληρη τη live απάντηση, για ενημέρωση. */
     public record LiveCheck(LiveStatus status, ExternalResult snapshot, ExternalResult live) {
     }
 
@@ -73,34 +70,22 @@ public final class SnapshotFirstResolver {
     }
 
     /**
-     * Συγκρίνει το snapshot με τη ζωντανή απάντηση, για ενημέρωση και επικύρωση.
-     * Δεν επηρεάζει το {@link #resolve}: αν η πηγή δεν απαντά, επιστρέφει UNAVAILABLE.
+     * Συγκρίνει το snapshot με τη ζωντανή απάντηση, για ενημέρωση και επικύρωση. Συγκρίνει μόνο τις
+     * οντότητες που ξέρει το snapshot (ίδιοι κανόνες με το SnapshotRefreshTool). Η απάντηση περνά από
+     * το μητρώο πηγών, άρα μπορεί να προέρχεται από την cache τους (έως 10 λεπτά) και να μην είναι
+     * πάντα πραγματικά «live». Δεν επηρεάζει το {@link #resolve}: αν η πηγή δεν απαντά, UNAVAILABLE.
      */
     public LiveCheck checkAgainstLive(String puzzleId) {
         ExternalResult snapshot = snapshots.forPuzzle(puzzleId).orElseThrow(
                 () -> new IllegalStateException("No snapshot for puzzle '" + puzzleId + "'"));
         try {
             ExternalResult live = registry.get(snapshot.source()).lookup(snapshot.query());
-            LiveStatus status = sameContent(snapshot, live) ? LiveStatus.MATCH : LiveStatus.DIFFERS;
-            return new LiveCheck(status, snapshot, live);
+            List<ExternalEntity> known = SnapshotComparison.knownEntities(snapshot, live);
+            boolean same = SnapshotComparison.sameContent(snapshot.entities(), known);
+            return new LiveCheck(same ? LiveStatus.MATCH : LiveStatus.DIFFERS, snapshot, live);
         } catch (ExternalSourceException e) {
             LOG.warn("Live check for puzzle '{}' unavailable: {}", puzzleId, e.kind());
             return new LiveCheck(LiveStatus.UNAVAILABLE, snapshot, null);
         }
-    }
-
-    /** Ίδιες οντότητες και ιδιότητες, ανεξάρτητα από σειρά και από το retrievedAt. */
-    static boolean sameContent(ExternalResult a, ExternalResult b) {
-        return fingerprint(a).equals(fingerprint(b));
-    }
-
-    private static Set<String> fingerprint(ExternalResult result) {
-        Set<String> out = new TreeSet<>();
-        for (ExternalEntity entity : result.entities()) {
-            Map<String, Set<String>> properties = new TreeMap<>();
-            entity.properties().forEach((key, values) -> properties.put(key, new TreeSet<>(values)));
-            out.add(entity.id() + "|" + entity.label() + "|" + properties);
-        }
-        return out;
     }
 }

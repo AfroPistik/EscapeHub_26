@@ -2,7 +2,7 @@ package com.team.external;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
+import java.util.ArrayList;
 import com.team.external.SnapshotFirstResolver.LiveCheck;
 import com.team.external.SnapshotFirstResolver.LiveStatus;
 import com.team.external.SnapshotFirstResolver.Origin;
@@ -134,5 +134,26 @@ class SnapshotFirstResolverTest {
         assertThat(store.forPuzzle("does-not-exist")).isEmpty();
         assertThatThrownBy(() -> store.forPuzzle("../application"))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void liveCheckIgnoresEntitiesTheSnapshotDoesNotKnow() {
+        ExternalResult snapshot = store.forPuzzle(PUZZLE_ID).orElseThrow();
+        List<ExternalEntity> liveEntities = new ArrayList<>(snapshot.entities());
+        liveEntities.add(book("Someone Else", "1999"));
+        MockExternalSource live = new MockExternalSource("openlibrary").respondWith(BOOK_QUERY, liveEntities);
+
+        LiveCheck check = resolverWith(live).checkAgainstLive(PUZZLE_ID);
+
+        assertThat(check.status()).isEqualTo(LiveStatus.MATCH);
+    }
+
+    @Test
+    void malformedSnapshotFailsWithThePuzzleIdInTheMessage() {
+        SnapshotStore broken = new ClasspathSnapshotStore(mapper, "snapshots-invalid/");
+
+        assertThatThrownBy(() -> broken.forPuzzle("broken"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("broken");
     }
 }
