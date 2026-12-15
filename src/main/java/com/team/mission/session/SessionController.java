@@ -6,7 +6,6 @@ import com.team.mission.api.ApplyResult;
 import com.team.mission.api.CombineEvidence;
 import com.team.mission.api.InspectItem;
 import com.team.mission.api.Rejected;
-import com.team.mission.api.StepAccepted;
 import com.team.mission.api.SubmitAnswer;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -54,4 +53,9 @@ public class SessionController {
     }
 
     @PostMapping("/{id}/combine")
-    public
+    public ResponseEntity<?> combine(@PathVariable long id, @Valid @RequestBody CombineRequest request) {
+        return perform(id, new CombineEvidence(request.evidenceIds()));
+    }
+
+    /**
+     * Κοινή ροή κάθε ενέργειας: έλεγχος μέλους, εφαρμογή μέσω της

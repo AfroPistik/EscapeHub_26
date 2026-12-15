@@ -106,6 +106,13 @@ public final class OpenLibraryExternalSource implements ExternalSource {
                     .body(String.class);
         } catch (RestClientResponseException ex) {
             HttpStatusCode status = ex.getStatusCode();
+            if (status.is4xxClientError() && status.value() != 429) {
+                throw new ExternalSourceException(
+                        ExternalSourceException.Kind.UPSTREAM_REJECTED,
+                        "Open Library rejected the request (HTTP " + status.value() + ")",
+                        ex
+                );
+            }
             if (status.value() == 429) {
                 throw new ExternalSourceException(
                         ExternalSourceException.Kind.RATE_LIMITED,

@@ -1,4 +1,3 @@
-
 package com.team.common.error;
 
 public enum ErrorCode {
@@ -15,7 +14,9 @@ public enum ErrorCode {
     EMAIL_TAKEN,
     USERNAME_TAKEN,
     INVALID_CREDENTIALS,
-
+    // external sources & rate limiting
+    RATE_LIMIT_EXCEEDED,
+    EXTERNAL_SERVICE_UNAVAILABLE,
     // teams
     TEAM_NOT_FOUND,
     USER_NOT_FOUND,
@@ -23,5 +24,12 @@ public enum ErrorCode {
     INVALID_INVITE_CODE,
     ALREADY_MEMBER,
     OWNER_CANNOT_LEAVE,
-    OWNER_CANNOT_REMOVE_SELF
+    OWNER_CANNOT_REMOVE_SELF,
+
+    // external sources
+    EXTERNAL_BAD_GATEWAY,
+    // journal
+    EVIDENCE_NOT_REVEALED,
+    EVIDENCE_ALREADY_IN_JOURNAL,
+    SESSION_NOT_ACTIVE
 }

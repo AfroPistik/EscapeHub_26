@@ -31,7 +31,7 @@ Sprint 1: εγγραφή και είσοδος χρηστών, δημιουργ�
 ### Τοπική εκτέλεση
 
 1. Λήψη του project: `git clone https://github.com/AfroPistik/EscapeHub_26.git`
-2. Εκκίνηση βάσης: `docker compose up -d`
+2. Εκκίνηση βάσης: `docker compose up -d db`
 3. Εκκίνηση εφαρμογής: `./mvnw spring-boot:run` (Windows: `.\mvnw.cmd spring-boot:run`)
 4. Έλεγχος: http://localhost:8080/actuator/health. Πρέπει να δεις `{"status":"UP"}`.
 
@@ -40,9 +40,44 @@ Sprint 1: εγγραφή και είσοδος χρηστών, δημιουργ�
 Η σύνδεση με τη βάση ρυθμίζεται με τις μεταβλητές περιβάλλοντος `DB_URL`, `DB_USER`, `DB_PASSWORD`.
 Οι προεπιλεγμένες τιμές είναι μόνο για τοπική ανάπτυξη.
 
+### Εκτέλεση με Docker image
+
+Σε κάθε tag `vX.Y.Z` δημοσιεύεται στο GHCR το image της εφαρμογής (μόνο το backend) με το ίδιο version tag, και το `docker compose up` τρέχει την εφαρμογή μαζί με την PostgreSQL, χωρίς JDK ή Maven.
+
+Linux/macOS:
+```
+APP_VERSION=0.3.0 docker compose up
+```
+
+Windows PowerShell:
+```
+$env:APP_VERSION="0.3.0"; docker compose up
+```
+
+Χωρίς `APP_VERSION` χρησιμοποιείται το tag `latest`. Έλεγχος: http://localhost:8080/actuator/health (`{"status":"UP"}`).
+
+Η βάση ρυθμίζεται με τις `DB_URL`, `DB_USER`, `DB_PASSWORD`. Οι προεπιλογές είναι μόνο για ανάπτυξη. Αν το image δεν κατεβαίνει με `unauthorized`, το package δεν είναι δημόσιο και χρειάζεται `docker login ghcr.io`. Για τοπικό build του image: `docker build -t ghcr.io/afropistik/escapehub_26:latest .`
+
 ### Tests
 
 `./mvnw verify` (με τη βάση να τρέχει).
+
+## Snapshots εξωτερικών δεδομένων
+
+Οι σωστές απαντήσεις των γρίφων external-lookup προέρχονται από αποθηκευμένα snapshots στο `src/main/resources/snapshots/` και όχι από ζωντανή κλήση σε API, ώστε το αποτέλεσμα να μένει σταθερό (δες το [ADR 004](docs/adr/004-snapshot-first-correct-answers.md)).
+
+- Ανάγνωση: `SnapshotFirstResolver.resolve(puzzleId)`. Fallback σε ζωντανή κλήση μόνο όταν δεν υπάρχει snapshot.
+- Επικύρωση: `SnapshotFirstResolver.checkAgainstLive(puzzleId)` συγκρίνει με το API χωρίς να αλλάζει το αποτέλεσμα.
+- Ανανέωση (από τη ρίζα του project):
+  * Το εργαλείο ανανεώνει μόνο οντότητες που υπάρχουν ήδη στο snapshot (ίδιο id) και δεν γράφει όταν η live απάντηση θα έσβηνε οντότητα ή ιδιότητα. Snapshots με `"refreshable": false` (χειροκίνητες λίστες, π.χ. villa-diodati) παραλείπονται.
+  * Το `checkAgainstLive` συγκρίνει με τους ίδιους κανόνες. Περνά από το μητρώο πηγών, άρα μπορεί να εξυπηρετηθεί από την cache τους (έως 10 λεπτά).
+
+  ```
+  ./mvnw -q compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java "-Dexec.mainClass=com.team.external.SnapshotRefreshTool" "-Dexec.args=--puzzle=portrait-spouse"
+  ```
+  Το εργαλείο δεν γράφει αν χάνεται οντότητα ή ιδιότητα, και παραλείπει snapshots με "refreshable": false.
+
+  Χωρίς `--write` είναι dry-run. Με `--write` γράφει τα αρχεία. Έλεγξε το `git diff` πριν το commit. Στο IntelliJ τρέχεις την κλάση `SnapshotRefreshTool` με Program arguments `--puzzle=<id> [--write]`.
 
 ## API
 

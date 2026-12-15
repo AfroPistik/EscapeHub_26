@@ -1,0 +1,24 @@
+{
+  "schemaVersion" : 1,
+  "puzzleId" : "villa-diodati-lookup-1816",
+  "acquisition" : {
+    "method" : "api",
+    "url" : "https://www.wikidata.org/wiki/Q47152",
+    "note" : "Ανανεώθηκε αυτόματα από το SnapshotRefreshTool (ADR 004). Έλεγξε το diff πριν το commit."
+  },
+  "source" : "wikidata",
+  "query" : {
+    "type" : "PERSON",
+    "term" : "Mary Shelley"
+  },
+  "retrievedAt" : "2026-12-14T23:16:07.541212300Z",
+  "entities" : [ {
+    "id" : "Q47152",
+    "label" : "Mary Shelley",
+    "description" : "English writer (1797–1851)",
+    "properties" : {
+      "parent" : [ "William Godwin", "Mary Wollstonecraft" ],
+      "spouse" : [ "Percy Bysshe Shelley" ]
+    }
+  } ]
+}

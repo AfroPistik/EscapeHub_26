@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "puzzleId": "book-prometheus",
+  "acquisition": {
+    "method": "api",
+    "url": "https://openlibrary.org/works/OL450063W",
+    "note": "Επιβεβαιώθηκε με ζωντανή κλήση στο εργαλείο SnapshotRefreshTool (ADR 004)."
+  },
+  "source": "openlibrary",
+  "query": {
+    "type": "BOOK",
+    "term": "The Modern Prometheus"
+  },
+  "retrievedAt": "2026-12-13T17:00:00Z",
+  "entities": [
+    {
+      "id": "OL450063W",
+      "label": "Frankenstein; or, The Modern Prometheus",
+      "description": "",
+      "properties": {
+        "author": ["Mary Shelley"],
+        "firstPublishYear": ["1818"]
+      }
+    }
+  ]
+}
