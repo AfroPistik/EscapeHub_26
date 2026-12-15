@@ -42,7 +42,8 @@ public class SessionController {
         return ResponseEntity.ok(queryService.getDetails(sessionId));
     }
 
-    @PostMapping("/{sessionId}/answer")
+    // ΔΙΟΡΘΩΣΗ: "/answer" -> "/answers", ώστε να ταιριάζει με το συμβόλαιο των tests
+    @PostMapping("/{sessionId}/answers")
     public ResponseEntity<?> answer(@PathVariable long sessionId,
                                     @Valid @RequestBody AnswerRequest request) {
         return apply(sessionId, new SubmitAnswer(request.puzzleId(), request.answer()));
