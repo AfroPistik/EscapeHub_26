@@ -37,8 +37,9 @@ public enum ErrorCode {
     // external lookup
     EXTERNAL_SOURCE_TIMEOUT,
     EXTERNAL_SOURCE_RATE_LIMITED,
-    EXTERNAL_SOURCE_ERROR
+    EXTERNAL_SOURCE_ERROR,
 
     SESSION_NOT_ACTIVE
+    
      master
 }
