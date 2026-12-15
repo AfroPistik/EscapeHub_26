@@ -77,9 +77,18 @@ public class SessionController {
 
     private static HttpStatus statusFor(Rejected rejected) {
         return switch (rejected.code()) {
-            case STAGE_LOCKED -> HttpStatus.FORBIDDEN;
-            case ALREADY_REVEALED -> HttpStatus.CONFLICT;
+            // Το αντικείμενο (puzzle / evidence) δεν υπάρχει στον ορισμό της αποστολής.
+            case PUZZLE_NOT_FOUND, EVIDENCE_NOT_FOUND -> HttpStatus.NOT_FOUND;
+
+            // Η ενέργεια δεν επιτρέπεται ακόμα: κλειδωμένο στάδιο / αποδεικτικό που δεν έχει αποκαλυφθεί.
+            case STAGE_LOCKED, EVIDENCE_LOCKED, EVIDENCE_NOT_REVEALED, INSUFFICIENT_EVIDENCE ->
+                    HttpStatus.FORBIDDEN;
+
+            // Η ενέργεια έχει ήδη γίνει: το puzzle είναι λυμένο ή το evidence αποκαλυμμένο.
+            case PUZZLE_ALREADY_SOLVED, ALREADY_REVEALED -> HttpStatus.CONFLICT;
+
             case INCORRECT_ANSWER -> HttpStatus.UNPROCESSABLE_CONTENT;
+
             default -> HttpStatus.BAD_REQUEST;
         };
     }
