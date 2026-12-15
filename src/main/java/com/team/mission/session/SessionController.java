@@ -30,3 +30,8 @@ public class SessionController {
     public SessionController(SessionAccessService sessionAccessService,
                              MissionSessionQueryService queryService,
                              MissionProgressService progressService) {
+        this.sessionAccessService = sessionAccessService;
+        this.queryService = queryService;
+        this.progressService = progressService;
+    }
+}
