@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "puzzleId": "villa-diodati",
+  "refreshable": false,
   "acquisition": {
     "method": "manual",
     "url": "https://www.wikidata.org/wiki/Q670519",
