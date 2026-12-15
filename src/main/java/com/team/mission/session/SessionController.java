@@ -69,11 +69,11 @@ public class SessionController {
         }
         Rejected rejected = (Rejected) result;
         return ResponseEntity.status(statusFor(rejected))
-                .body(new ActionRejectedResponse(rejected.reason(), rejected.message()));
+                .body(ActionRejectedResponse.from(rejected));
     }
 
     private static HttpStatus statusFor(Rejected rejected) {
-        return switch (rejected.reason()) {
+        return switch (rejected.code()) {
             case STAGE_LOCKED -> HttpStatus.FORBIDDEN;
             case ALREADY_REVEALED -> HttpStatus.CONFLICT;
             default -> HttpStatus.BAD_REQUEST;
