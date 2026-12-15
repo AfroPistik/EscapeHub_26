@@ -161,5 +161,88 @@ app.get('/api/teams/:id', requireAuth, (req, res) => {
     createdAt: team.createdAt,
   })
 })
+// ---- Αποστολή και ημερολόγιο (Ε15-S2) ----
+// Η session 1 ανήκει στην ομάδα 1 (η πρώτη ομάδα που θα δημιουργήσεις).
+// Όποιος δεν είναι μέλος της παίρνει 403, όπως στο πραγματικό backend.
+const sessions = {
+  1: {
+    id: 1, teamId: 1, missionId: 'villa-diodati', status: 'ACTIVE',
+    startedAt: new Date().toISOString(), completedAt: null, durationSeconds: null,
+    revealedEvidenceIds: ['book', 'evidence-letter-1816', 'ev-portrait'],
+    unlockedStageIds: ['stage-book', 'stage-letter', 'stage-portrait'],
+    solvedPuzzleIds: ['book-prometheus'],
+  },
+}
+const journals = { 1: [] }
+let nextEntryId = 1
+const PUZZLES = { 'portrait-identify': 'mary shelley', 'villa-diodati-lookup-1816': 'geneva' }
 
+const percent = s => Math.round((s.solvedPuzzleIds.length / 4) * 100)
+const details = s => ({ ...s, progressPercent: percent(s) })
+
+function requireSession(req, res, next) {
+  const s = sessions[Number(req.params.id)]
+  if (!s) return fail(res, 404, 'NOT_FOUND', 'Session not found')
+  const team = teams.find(t => t.id === s.teamId)
+  if (!team || !team.members.some(m => m.userId === current.id)) {
+    return fail(res, 403, 'NOT_A_MEMBER', 'User is not a member of this team')
+  }
+  req.session = s
+  next()
+}
+
+app.get('/api/sessions/:id', requireAuth, requireSession, (req, res) => res.json(details(req.session)))
+
+app.get('/api/sessions/:id/routes', requireAuth, requireSession, (req, res) => {
+  const s = req.session
+  const route = (stageId, title, ids) => {
+    const solved = ids.filter(id => s.solvedPuzzleIds.includes(id)).length
+    return { stageId, title, unlocked: s.unlockedStageIds.includes(stageId),
+      completed: solved === ids.length, solvedPuzzles: solved, totalPuzzles: ids.length }
+  }
+  res.json([
+    route('stage-book', 'Διαδρομή Βιβλίου', ['book-prometheus']),
+    route('stage-letter', 'Διαδρομή Επιστολής', ['villa-diodati-lookup-1816']),
+    route('stage-portrait', 'Διαδρομή Πορτρέτου', ['portrait-identify', 'portrait-spouse']),
+  ])
+})
+
+app.get('/api/sessions/:id/journal', requireAuth, requireSession, (req, res) =>
+  res.json(journals[req.session.id]))
+
+app.post('/api/sessions/:id/journal', requireAuth, requireSession, (req, res) => {
+  const s = req.session
+  const evidenceId = (req.body?.evidenceId || '').trim()
+  if (!s.revealedEvidenceIds.includes(evidenceId)) {
+    return fail(res, 422, 'EVIDENCE_NOT_REVEALED', `Το στοιχείο '${evidenceId}' δεν έχει αποκαλυφθεί`)
+  }
+  if (journals[s.id].some(e => e.evidenceId === evidenceId)) {
+    return fail(res, 409, 'EVIDENCE_ALREADY_IN_JOURNAL', `Το στοιχείο '${evidenceId}' υπάρχει ήδη`)
+  }
+  const entry = { id: nextEntryId++, sessionId: s.id, evidenceId, addedByUserId: current.id,
+    createdAt: new Date().toISOString() }
+  journals[s.id].push(entry)
+  res.status(201).json(entry)
+})
+
+app.post('/api/sessions/:id/answers', requireAuth, requireSession, (req, res) => {
+  const s = req.session
+  const { puzzleId = '', answer = '' } = req.body || {}
+  if (!(puzzleId in PUZZLES)) return fail(res, 404, 'PUZZLE_NOT_FOUND', 'Puzzle not found')
+  if (s.solvedPuzzleIds.includes(puzzleId)) return fail(res, 409, 'PUZZLE_ALREADY_SOLVED', 'Already solved')
+  if (answer.trim().toLowerCase() !== PUZZLES[puzzleId]) {
+    return fail(res, 422, 'INCORRECT_ANSWER', 'Incorrect answer')
+  }
+  s.solvedPuzzleIds.push(puzzleId)
+  res.json(details(s))
+})
+// Μέλη ομάδας (το χρησιμοποιεί το πάνελ ημερολογίου για τα ονόματα)
+app.get('/api/teams/:id/members', requireAuth, (req, res) => {
+  const team = teams.find(t => t.id === Number(req.params.id))
+  if (!team) return fail(res, 404, 'TEAM_NOT_FOUND', 'Η ομάδα δεν βρέθηκε')
+  if (!team.members.some(m => m.userId === current.id)) {
+    return fail(res, 403, 'NOT_A_MEMBER', 'Δεν είστε μέλος αυτής της ομάδας')
+  }
+  res.json(team.members)
+})
 app.listen(4010, () => console.log('Mock API στο http://localhost:4010'))

@@ -28,3 +28,12 @@ test('κάθε άλλο σφάλμα server δίνει γενικό μήνυμα
 test('χωρίς μήνυμα δίνει προεπιλογή', () => {
     expect(friendlyMessage(404, null)).toBe('Δεν βρέθηκε αυτό που ζήτησες.')
 })
+test('403 NOT_A_MEMBER δίνει φιλικό ελληνικό μήνυμα και όχι το αγγλικό του backend', () => {
+    expect(friendlyMessage(403, { code: 'NOT_A_MEMBER', message: 'User is not a member of this team' }))
+        .toBe('Δεν είσαι μέλος της ομάδας αυτής της αποστολής.')
+})
+
+test('κωδικοί ημερολογίου και απορρίψεων γρίφων έχουν φιλικό μήνυμα', () => {
+    expect(friendlyMessage(409, { code: 'EVIDENCE_ALREADY_IN_JOURNAL', message: 'x' })).toContain('ημερολόγιο')
+    expect(friendlyMessage(422, { code: 'INCORRECT_ANSWER', message: 'x' })).toContain('Λάθος απάντηση')
+})
