@@ -1,7 +1,6 @@
 package com.team.mission.session;
 
 import com.team.mission.api.Action;
-import com.team.mission.api.Applied;
 import com.team.mission.api.ApplyResult;
 import com.team.mission.api.CombineEvidence;
 import com.team.mission.api.InspectItem;
@@ -36,27 +35,26 @@ public class SessionController {
         this.progressService = progressService;
     }
 
-    @GetMapping("/{sessionId}")
-    public ResponseEntity<SessionDetailsResponse> details(@PathVariable long sessionId) {
+    @GetMapping("/{id}")
+    public ResponseEntity<SessionDetailsResponse> details(@PathVariable("id") long sessionId) {
         sessionAccessService.requireMemberAccess(sessionId);
         return ResponseEntity.ok(queryService.getDetails(sessionId));
     }
 
-    // ΔΙΟΡΘΩΣΗ: "/answer" -> "/answers", ώστε να ταιριάζει με το συμβόλαιο των tests
-    @PostMapping("/{sessionId}/answers")
-    public ResponseEntity<?> answer(@PathVariable long sessionId,
+    @PostMapping("/{id}/answers")
+    public ResponseEntity<?> answer(@PathVariable("id") long sessionId,
                                     @Valid @RequestBody AnswerRequest request) {
         return apply(sessionId, new SubmitAnswer(request.puzzleId(), request.answer()));
     }
 
-    @PostMapping("/{sessionId}/inspect")
-    public ResponseEntity<?> inspect(@PathVariable long sessionId,
+    @PostMapping("/{id}/inspect")
+    public ResponseEntity<?> inspect(@PathVariable("id") long sessionId,
                                      @Valid @RequestBody InspectRequest request) {
         return apply(sessionId, new InspectItem(request.itemId()));
     }
 
-    @PostMapping("/{sessionId}/combine")
-    public ResponseEntity<?> combine(@PathVariable long sessionId,
+    @PostMapping("/{id}/combine")
+    public ResponseEntity<?> combine(@PathVariable("id") long sessionId,
                                      @Valid @RequestBody CombineRequest request) {
         return apply(sessionId, new CombineEvidence(request.evidenceIds()));
     }
@@ -65,19 +63,17 @@ public class SessionController {
         sessionAccessService.requireMemberAccess(sessionId);
         ApplyResult result = progressService.applyAction(sessionId, action);
 
-        if (result instanceof Applied) {
-            return ResponseEntity.ok(queryService.getDetails(sessionId));
+        // Όχι τυφλό cast (Rejected): κάθε αποτέλεσμα που δεν είναι απόρριψη
+        // (π.χ. μερική πρόοδος σε sequence) επιστρέφει 200 αντί για 500.
+        if (result instanceof Rejected rejected) {
+            return ResponseEntity.status(statusFor(rejected))
+                    .body(ActionRejectedResponse.from(rejected));
         }
-        Rejected rejected = (Rejected) result;
-        return ResponseEntity.status(statusFor(rejected))
-                .body(ActionRejectedResponse.from(rejected));
+        return ResponseEntity.ok(queryService.getDetails(sessionId));
     }
 
     private static HttpStatus statusFor(Rejected rejected) {
         return switch (rejected.code()) {
             case STAGE_LOCKED -> HttpStatus.FORBIDDEN;
             case ALREADY_REVEALED -> HttpStatus.CONFLICT;
-            default -> HttpStatus.BAD_REQUEST;
-        };
-    }
-}
+            case INCORRECT_ANSWER -> HttpStatus.UNPROCESSABLE_CONTENT;
