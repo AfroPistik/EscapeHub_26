@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.team.external.ClasspathSnapshotStore;
 import com.team.mission.model.MissionDefinition;
+import com.team.mission.model.Puzzle;
 import com.team.mission.model.RequiresAll;
 import com.team.mission.model.RevealWhen;
 import com.team.mission.model.Rule;
@@ -19,11 +21,19 @@ class JsonMissionDefinitionProviderTest {
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     private JsonMissionDefinitionProvider providerFrom(String location) {
-        return new JsonMissionDefinitionProvider(objectMapper, new PathMatchingResourcePatternResolver(), location);
+        return new JsonMissionDefinitionProvider(objectMapper, new ClasspathSnapshotStore(objectMapper),
+                new PathMatchingResourcePatternResolver(), location);
     }
 
     private JsonMissionDefinitionProvider testFolder(String folder) {
         return providerFrom("classpath*:mission-definitions-test/" + folder + "/*.json");
+    }
+
+    private static Puzzle puzzle(MissionDefinition definition, String puzzleId) {
+        return definition.puzzles().stream()
+                .filter(p -> p.id().equals(puzzleId))
+                .findFirst()
+                .orElseThrow();
     }
 
     @Test
@@ -110,5 +120,40 @@ class JsonMissionDefinitionProviderTest {
         assertEquals(Set.of("stage-letter", "stage-book", "stage-portrait"), villa.initialUnlockedStageIds());
         assertTrue(villa.rules().contains(
                 new RequiresAll("r-final-archive", "final-archive", Set.of("geneva-1816", "person", "book"))));
+    }
+
+    @Test
+    void externalLookupSolutionsComeFromTheSnapshots() {
+        MissionDefinition villa = providerFrom(JsonMissionDefinitionProvider.DEFAULT_LOCATION)
+                .findById("villa-diodati").orElseThrow();
+
+        assertEquals("Percy Bysshe Shelley", puzzle(villa, "villa-diodati-lookup-1816").solution());
+        assertEquals("Mary Shelley 1818", puzzle(villa, "book-prometheus").solution());
+        assertEquals("Percy Bysshe Shelley", puzzle(villa, "portrait-spouse").solution());
+        assertTrue(villa.puzzles().stream().allMatch(p -> p.solution() != null && !p.solution().isBlank()));
+    }
+
+    @Test
+    void externalLookupWithoutTemplateStopsLoading() {
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> testFolder("lookup-no-template"));
+
+        assertTrue(e.getMessage().contains("answerTemplate"), e.getMessage());
+        assertTrue(e.getMessage().contains("no-template.json"), e.getMessage());
+    }
+
+    @Test
+    void externalLookupWithoutSnapshotStopsLoading() {
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> testFolder("lookup-no-snapshot"));
+
+        assertTrue(e.getMessage().contains("No snapshot"), e.getMessage());
+        assertTrue(e.getMessage().contains("no-such-snapshot"), e.getMessage());
+    }
+
+    @Test
+    void unknownSnapshotPropertyStopsLoading() {
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> testFolder("lookup-bad-property"));
+
+        assertTrue(e.getMessage().contains("nickname"), e.getMessage());
+        assertTrue(e.getMessage().contains("bad-property.json"), e.getMessage());
     }
 }
