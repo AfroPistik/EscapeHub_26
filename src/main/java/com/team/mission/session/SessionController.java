@@ -8,6 +8,7 @@ import com.team.mission.api.InspectItem;
 import com.team.mission.api.Rejected;
 import com.team.mission.api.SubmitAnswer;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,5 +34,49 @@ public class SessionController {
         this.sessionAccessService = sessionAccessService;
         this.queryService = queryService;
         this.progressService = progressService;
+    }
+
+    @GetMapping("/{sessionId}")
+    public ResponseEntity<SessionDetailsResponse> details(@PathVariable long sessionId) {
+        sessionAccessService.requireMemberAccess(sessionId);
+        return ResponseEntity.ok(queryService.getDetails(sessionId));
+    }
+
+    @PostMapping("/{sessionId}/answer")
+    public ResponseEntity<?> answer(@PathVariable long sessionId,
+                                    @Valid @RequestBody AnswerRequest request) {
+        return apply(sessionId, new SubmitAnswer(request.puzzleId(), request.answer()));
+    }
+
+    @PostMapping("/{sessionId}/inspect")
+    public ResponseEntity<?> inspect(@PathVariable long sessionId,
+                                     @Valid @RequestBody InspectRequest request) {
+        return apply(sessionId, new InspectItem(request.itemId()));
+    }
+
+    @PostMapping("/{sessionId}/combine")
+    public ResponseEntity<?> combine(@PathVariable long sessionId,
+                                     @Valid @RequestBody CombineRequest request) {
+        return apply(sessionId, new CombineEvidence(request.evidenceIds()));
+    }
+
+    private ResponseEntity<?> apply(long sessionId, Action action) {
+        sessionAccessService.requireMemberAccess(sessionId);
+        ApplyResult result = progressService.applyAction(sessionId, action);
+
+        if (result instanceof Applied) {
+            return ResponseEntity.ok(queryService.getDetails(sessionId));
+        }
+        Rejected rejected = (Rejected) result;
+        return ResponseEntity.status(statusFor(rejected))
+                .body(new ActionRejectedResponse(rejected.reason(), rejected.message()));
+    }
+
+    private static HttpStatus statusFor(Rejected rejected) {
+        return switch (rejected.reason()) {
+            case STAGE_LOCKED -> HttpStatus.FORBIDDEN;
+            case ALREADY_REVEALED -> HttpStatus.CONFLICT;
+            default -> HttpStatus.BAD_REQUEST;
+        };
     }
 }
