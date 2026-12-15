@@ -79,4 +79,8 @@ public class SessionController {
         return switch (rejected.code()) {
             case STAGE_LOCKED -> HttpStatus.FORBIDDEN;
             case ALREADY_REVEALED -> HttpStatus.CONFLICT;
-            case INCORRECT_ANSWER -> HttpStatus.UNPROCESSABLE_CONTEN
+            case INCORRECT_ANSWER -> HttpStatus.UNPROCESSABLE_CONTENT;
+            default -> HttpStatus.BAD_REQUEST;
+        };
+    }
+}
