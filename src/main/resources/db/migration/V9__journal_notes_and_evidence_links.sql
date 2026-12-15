@@ -3,7 +3,7 @@ CREATE TABLE journal_notes (
                                session_id  BIGINT        NOT NULL,
                                evidence_id VARCHAR(100),
                                author_id   BIGINT        NOT NULL,
-                               text        VARCHAR(2000) NOT NULL,
+                               content     VARCHAR(2000) NOT NULL,
                                created_at  TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
