@@ -1,0 +1,8 @@
+{
+  "id": "bad-property",
+  "title": "Bad property",
+  "description": "x",
+  "puzzles": [
+    { "id": "portrait-spouse", "description": "x", "solution": null, "answerTemplate": "{nickname}", "puzzleType": "external-lookup", "prerequisitePuzzleIds": [] }
+  ]
+}

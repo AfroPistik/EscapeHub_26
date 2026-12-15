@@ -144,7 +144,9 @@ class BookPuzzleTest {
 
         Set<Rule> rules = new LinkedHashSet<>();
         for (JsonNode rule : root.path("rules")) {
-            assertThat(rule.path("type").asString()).isEqualTo("REVEAL_WHEN");
+            if (!"REVEAL_WHEN".equals(rule.path("type").asString())) {
+                continue; // ο REQUIRES_ALL του τελικού σταδίου δεν αφορά αυτόν τον γρίφο
+            }
             rules.add(new RevealWhen(
                     rule.path("id").asString(),
                     rule.path("targetEvidenceId").asString(),
