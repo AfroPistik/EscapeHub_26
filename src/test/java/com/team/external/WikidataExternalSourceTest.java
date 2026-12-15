@@ -135,14 +135,14 @@ class WikidataExternalSourceTest {
     }
 
     @Test
-    void mapsHttp4xxToUpstreamError() {
+    void mapsHttp4xxToUpstreamRejected() {
         WireMockExternalStubs.stubStatus(SPARQL_PATH, 400, "Bad Request");
 
         ExternalSourceException ex = assertThrows(
                 ExternalSourceException.class,
                 () -> source.lookup(new ExternalQuery(ExternalQueryType.PERSON, "Ada Lovelace"))
         );
-        assertEquals(ExternalSourceException.Kind.UPSTREAM_ERROR, ex.kind());
+        assertEquals(ExternalSourceException.Kind.UPSTREAM_REJECTED, ex.kind());
     }
 
     @Test

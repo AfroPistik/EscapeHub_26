@@ -15,6 +15,20 @@ components:
       in: cookie
       name: JSESSIONID
 
+      responses:
+        ServiceUnavailable:
+          description: An external source is temporarily unavailable (EXTERNAL_SERVICE_UNAVAILABLE)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        BadGateway:
+          description: An external source returned an error or an invalid response (EXTERNAL_BAD_GATEWAY)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   schemas:
     UserResponse:
       type: object
@@ -320,6 +334,8 @@ components:
             - ALREADY_MEMBER
             - OWNER_CANNOT_LEAVE
             - OWNER_CANNOT_REMOVE_SELF
+            - EXTERNAL_SERVICE_UNAVAILABLE
+            - EXTERNAL_BAD_GATEWAY
           description: Application error code. Must match ErrorCode.java.
         message:
           type: string

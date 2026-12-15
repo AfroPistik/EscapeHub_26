@@ -113,6 +113,17 @@ class OpenLibraryExternalSourceTest {
     }
 
     @Test
+    void mapsHttp4xxToUpstreamRejected() {
+        WireMockExternalStubs.stubStatus(SEARCH_PATH, 404, "Not Found");
+
+        ExternalSourceException ex = assertThrows(
+                ExternalSourceException.class,
+                () -> source.lookup(new ExternalQuery(ExternalQueryType.BOOK, "Frankenstein"))
+        );
+        assertEquals(ExternalSourceException.Kind.UPSTREAM_REJECTED, ex.kind());
+    }
+
+    @Test
     void mapsHttp500ToUpstreamError() {
         WireMockExternalStubs.stubInternalServerError500(SEARCH_PATH);
 

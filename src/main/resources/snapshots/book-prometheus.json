@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "puzzleId": "book-prometheus",
   "acquisition": {
-    "method": "manual",
-    "url": "https://openlibrary.org/search.json?title=The+Modern+Prometheus",
-    "note": "Συμπληρώθηκε χειροκίνητα, χωρίς κλήση στο Open Library. Το id της οντότητας είναι προσωρινό και το first_publish_year πρέπει να επιβεβαιωθεί με ζωντανή κλήση πριν από την τελική έκδοση."
+    "method": "api",
+    "url": "https://openlibrary.org/works/OL450063W",
+    "note": "Επιβεβαιώθηκε με ζωντανή κλήση στο εργαλείο SnapshotRefreshTool (ADR 004)."
   },
   "source": "openlibrary",
   "query": {
@@ -14,7 +14,7 @@
   "retrievedAt": "2026-12-13T17:00:00Z",
   "entities": [
     {
-      "id": "manual-modern-prometheus",
+      "id": "OL450063W",
       "label": "Frankenstein; or, The Modern Prometheus",
       "description": "",
       "properties": {
