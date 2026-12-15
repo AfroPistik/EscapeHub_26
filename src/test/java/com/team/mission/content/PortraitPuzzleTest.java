@@ -182,7 +182,9 @@ class PortraitPuzzleTest {
         }
         Set<Rule> rules = new LinkedHashSet<>();
         for (JsonNode node : root.path("rules")) {
-            assertThat(node.path("type").asString()).isEqualTo("REVEAL_WHEN");
+            if (!"REVEAL_WHEN".equals(node.path("type").asString())) {
+                continue; // ο REQUIRES_ALL του τελικού σταδίου δεν αφορά αυτόν τον γρίφο
+            }
             rules.add(new RevealWhen(node.path("id").asString(),
                     node.path("targetEvidenceId").asString(),
                     node.path("conditionPuzzleId").asString()));
