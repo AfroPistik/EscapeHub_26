@@ -1,0 +1,6 @@
+{
+  "id": "bad-rule",
+  "title": "Bad rule",
+  "description": "x",
+  "rules": [ { "type": "SOMETHING_ELSE", "id": "r1" } ]
+}

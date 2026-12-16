@@ -1,0 +1,8 @@
+{
+  "id": "no-snapshot",
+  "title": "No snapshot",
+  "description": "x",
+  "puzzles": [
+    { "id": "no-such-snapshot", "description": "x", "solution": null, "answerTemplate": "{spouse}", "puzzleType": "external-lookup", "prerequisitePuzzleIds": [] }
+  ]
+}

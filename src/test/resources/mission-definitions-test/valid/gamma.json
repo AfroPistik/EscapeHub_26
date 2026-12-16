@@ -1,0 +1,24 @@
+{
+  "id": "gamma",
+  "title": "Gamma",
+  "description": "Mission for provider tests",
+  "difficulty": "EASY",
+  "estimatedMinutes": 10,
+  "evidences": [
+    { "id": "ev-a", "title": "A", "initiallyRevealed": true, "sourceType": "document", "externalQueryKey": null, "content": "a" },
+    { "id": "ev-b", "title": "B", "initiallyRevealed": false, "sourceType": "document", "externalQueryKey": null, "content": "b" }
+  ],
+  "stages": [
+    { "id": "stage-a", "title": "A", "connectedStageIds": [], "requiredPuzzleIds": ["p-a"] },
+    { "id": "stage-final", "title": "Final", "connectedStageIds": [], "requiredPuzzleIds": [] }
+  ],
+  "puzzles": [
+    { "id": "p-a", "description": "a", "solution": "42", "puzzleType": "text-answer", "prerequisitePuzzleIds": [] }
+  ],
+  "rules": [
+    { "type": "REVEAL_WHEN", "id": "r-reveal-b", "targetEvidenceId": "ev-b", "conditionPuzzleId": "p-a" },
+    { "type": "REQUIRES_ALL", "id": "r-final", "targetStageId": "stage-final", "requiredEvidenceIds": ["ev-a", "ev-b"] }
+  ],
+  "initialUnlockedStageIds": ["stage-a"],
+  "initialRevealedEvidenceIds": ["ev-a"]
+}
