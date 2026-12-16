@@ -6,8 +6,10 @@ import com.team.mission.api.ApplyResult;
 import com.team.mission.api.CombineEvidence;
 import com.team.mission.api.InspectItem;
 import com.team.mission.api.Rejected;
+import com.team.mission.api.StepAccepted;
 import com.team.mission.api.SubmitAnswer;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,40 +37,61 @@ public class SessionController {
         this.progressService = progressService;
     }
 
-    /** Συνέχιση αποστολής: η session με την αποθηκευμένη πρόοδο. 404 αν δεν υπάρχει, 403 αν δεν είσαι μέλος. */
     @GetMapping("/{id}")
-    public SessionDetailsResponse get(@PathVariable long id) {
-        sessionAccessService.requireMemberAccess(id);
-        return queryService.getDetails(id);
+    public ResponseEntity<SessionDetailsResponse> details(@PathVariable("id") long sessionId) {
+        sessionAccessService.requireMemberAccess(sessionId);
+        return ResponseEntity.ok(queryService.getDetails(sessionId));
     }
 
     @PostMapping("/{id}/answers")
-    public ResponseEntity<?> answer(@PathVariable long id, @Valid @RequestBody AnswerRequest request) {
-        return perform(id, new SubmitAnswer(request.puzzleId(), request.answer()));
+    public ResponseEntity<?> answer(@PathVariable("id") long sessionId,
+                                    @Valid @RequestBody AnswerRequest request) {
+        return apply(sessionId, new SubmitAnswer(request.puzzleId(), request.answer()));
     }
 
     @PostMapping("/{id}/inspect")
-    public ResponseEntity<?> inspect(@PathVariable long id, @Valid @RequestBody InspectRequest request) {
-        return perform(id, new InspectItem(request.itemId()));
+    public ResponseEntity<?> inspect(@PathVariable("id") long sessionId,
+                                     @Valid @RequestBody InspectRequest request) {
+        return apply(sessionId, new InspectItem(request.itemId()));
     }
 
     @PostMapping("/{id}/combine")
-    public ResponseEntity<?> combine(@PathVariable long id, @Valid @RequestBody CombineRequest request) {
-        return perform(id, new CombineEvidence(request.evidenceIds()));
+    public ResponseEntity<?> combine(@PathVariable("id") long sessionId,
+                                     @Valid @RequestBody CombineRequest request) {
+        return apply(sessionId, new CombineEvidence(request.evidenceIds()));
     }
 
-    /**
-     * Κοινή ροή κάθε ενέργειας: έλεγχος μέλους, εφαρμογή μέσω της μηχανής,
-     * 200 με τη νέα κατάσταση ή σφάλμα με τον κωδικό απόρριψης (χωρίς αλλαγή κατάστασης).
-     */
-    private ResponseEntity<?> perform(long id, Action action) {
-        sessionAccessService.requireMemberAccess(id);
-        ApplyResult result = progressService.applyAction(id, action);
+    private ResponseEntity<?> apply(long sessionId, Action action) {
+        sessionAccessService.requireMemberAccess(sessionId);
+        ApplyResult result = progressService.applyAction(sessionId, action);
+
+        // Το ApplyResult είναι sealed: το switch είναι εξαντλητικό, χωρίς default και χωρίς cast.
         return switch (result) {
-            case Applied applied -> ResponseEntity.ok(queryService.getDetails(id));
-            case Rejected rejected -> ResponseEntity
-                    .status(RejectionStatusMapper.statusFor(rejected.code()))
+            case Applied applied -> ResponseEntity.ok(queryService.getDetails(sessionId));
+            // Σωστό ενδιάμεσο βήμα sequence: 200 με puzzleId, completedSteps, totalSteps.
+            case StepAccepted accepted -> ResponseEntity.ok(accepted);
+            case Rejected rejected -> ResponseEntity.status(statusFor(rejected))
                     .body(ActionRejectedResponse.from(rejected));
+        };
+    }
+
+    private static HttpStatus statusFor(Rejected rejected) {
+        return switch (rejected.code()) {
+            // Το αντικείμενο (puzzle / evidence) δεν υπάρχει στον ορισμό της αποστολής.
+            case PUZZLE_NOT_FOUND, EVIDENCE_NOT_FOUND -> HttpStatus.NOT_FOUND;
+
+            // Η ενέργεια δεν επιτρέπεται ακόμα: κλειδωμένο στάδιο / αποδεικτικό που δεν έχει αποκαλυφθεί.
+            case STAGE_LOCKED, EVIDENCE_LOCKED, EVIDENCE_NOT_REVEALED, INSUFFICIENT_EVIDENCE ->
+                    HttpStatus.FORBIDDEN;
+
+            // Η ενέργεια έχει ήδη γίνει: το puzzle είναι λυμένο ή το evidence αποκαλυμμένο.
+            case PUZZLE_ALREADY_SOLVED, ALREADY_REVEALED -> HttpStatus.CONFLICT;
+
+            case INCORRECT_ANSWER -> HttpStatus.UNPROCESSABLE_CONTENT;
+
+            // Παραμένουν 400, όπως πριν, ώστε να μην αλλάξει η συμπεριφορά άλλων tests.
+            case INVALID_INPUT, MISSION_NOT_ACTIVE, UNSUPPORTED_ACTION, PREREQUISITE_NOT_SOLVED,
+                 INVALID_COMBINATION, STAGE_ALREADY_UNLOCKED -> HttpStatus.BAD_REQUEST;
         };
     }
 }
