@@ -6,23 +6,14 @@
 ## [Unreleased]
 
 ### Προστέθηκαν
-
+- Σημειώσεις και συσχετίσεις στο κοινό ημερολόγιο: `POST/GET /api/sessions/{id}/journal/notes` και `/journal/links`, σύνδεση δύο στοιχείων ανεξαρτήτως σειράς (μοναδική και στη βάση, ακόμη και σε ταυτόχρονα αιτήματα), αποστολή του συνδεδεμένου συνόλου ως `CombineEvidence` και νέοι κωδικοί σφάλματος `EVIDENCE_NOT_IN_JOURNAL` και `EVIDENCE_ALREADY_LINKED` (E4-S3).
+- Retry με εκθετική αναμονή και jitter και circuit breaker για τις εξωτερικές πηγές, με αντιστοίχιση σφαλμάτων σε HTTP 503 (προσωρινή μη διαθεσιμότητα) και 502 (μη έγκυρη απάντηση) (E5-S5, #191).
+- Snapshot-first για τις σωστές απαντήσεις των γρίφων: `SnapshotStore`, `SnapshotFirstResolver` (με fallback και επικύρωση με live), εργαλείο ανανέωσης `SnapshotRefreshTool`, ADR 004 και test ότι η αλλαγή της ζωντανής απάντησης δεν αλλάζει τη σωστή απάντηση (E5-S6, #197).
+- Όριο συχνότητας (Resilience4j) και cache (Caffeine) για τις εξωτερικές πηγές Wikidata και Open Library, με ρυθμιζόμενα όρια στο `application.yml`, φιλικό μήνυμα (HTTP 503 `RATE_LIMIT_EXCEEDED`, 503 `EXTERNAL_SERVICE_UNAVAILABLE` (timeout, ανοιχτό κύκλωμα) και 502 `EXTERNAL_BAD_GATEWAY`) και tests ορίων (E5-S4).
 - Multi-stage Dockerfile, workflow δημοσίευσης image στο GHCR με το version tag του release (μόνο μετά από επιτυχή tests), έλεγχος του Docker build στα PR και docker-compose που τρέχει την εφαρμογή μαζί με την PostgreSQL (E12-S3).
 - Frontend: μητρώο οθονών (panel registry), Layout με NavBar και Footer (έκδοση και commit) και φιλικά μηνύματα σφαλμάτων API (E15-S1, Μέρος 1).
-
-## [Unreleased]
-
-### Προστέθηκαν
-
-- Decorator `ResilientExternalSource` με Resilience4j `Retry` (exponential backoff με jitter) και `CircuitBreaker` (`minimumNumberOfCalls(5)`, `CIRCUIT_OPEN` για ανοιχτό κύκλωμα, `CLIENT_ERROR` για 4xx ώστε να μη γίνονται retry ούτε να μετρούν ως αποτυχία κυκλώματος) (E5-S5, #191).
-- Διαμόρφωση `ExternalResilienceConfig` (`external.resilience` από `application.yml`) για τη σύνθεση των decorators ανά πηγή (E5-S5, #191).
-- Κωδικοί σφάλματος `EXTERNAL_SERVICE_UNAVAILABLE` (HTTP 503) και `EXTERNAL_BAD_GATEWAY` (HTTP 502) στο `ErrorCode` και χειρισμός τους στον `GlobalExceptionHandler` (E5-S5, #191).
-- Unit και `MockMvc` tests σε `ResilientExternalSourceTest` και `GlobalExceptionHandlerTest` (E5-S5, #191).
-
-### Άλλαξαν
-
-- Ενιαία έκδοση Resilience4j μέσω `resilience4j.version` property στο `pom.xml` (E5-S5, #191).
-- Ενημέρωση του `ErrorCode` enum στο `docs/openapi.yaml` ώστε να συμφωνεί με το `ErrorCode.java` (E5-S5, #191).
+- Η αποστολή Villa Diodati παίζεται πλέον μέσα στην εφαρμογή: ο `JsonMissionDefinitionProvider` φορτώνει τους ορισμούς από τα `missions/*.json` στην εκκίνηση (κανόνες `REVEAL_WHEN` και `REQUIRES_ALL`), οι λύσεις των γρίφων external-lookup βγαίνουν από τα snapshots με `answerTemplate`, και το τελικό στάδιο `final-archive` ξεκλειδώνει όταν βρεθούν τα ευρήματα και των τριών διαδρομών. Χαλασμένο αρχείο ή γρίφος χωρίς λύση σταματούν την εκκίνηση. Αφαιρέθηκε η προσωρινή `EmptyMissionDefinitionProvider` (E7, #237).
+- Frontend: οθόνη αποστολής `/sessions/:id` με πάνελ διαδρομών και προόδου, φόρμα απάντησης γρίφου και κοινό ημερολόγιο στοιχείων, με φιλικά μηνύματα σφαλμάτων (E15-S2, #138)
 
 ## [0.1.0] - 2026-11-30
 

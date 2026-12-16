@@ -1,21 +1,12 @@
 package com.team.journal.internal;
 
+import com.team.external.ClasspathSnapshotStore;
 import com.team.external.ExternalResult;
+import com.team.external.SnapshotStore;
 import com.team.journal.api.JournalEntryView;
-import com.team.mission.api.Applied;
-import com.team.mission.api.ApplyResult;
-import com.team.mission.api.MissionState;
-import com.team.mission.api.Rejected;
-import com.team.mission.api.RejectionReason;
-import com.team.mission.api.SessionStateReader;
-import com.team.mission.api.SubmitAnswer;
+import com.team.mission.api.*;
 import com.team.mission.engine.StandardMissionEngine;
-import com.team.mission.model.Evidence;
-import com.team.mission.model.MissionDefinition;
-import com.team.mission.model.Puzzle;
-import com.team.mission.model.RevealWhen;
-import com.team.mission.model.Rule;
-import com.team.mission.model.Stage;
+import com.team.mission.model.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -31,7 +22,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.LinkedHashSet;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -51,22 +41,8 @@ class GenevaLetterPuzzleTest {
     private final ObjectMapper mapper = JsonMapper.builder().build();
     private final StandardMissionEngine engine = new StandardMissionEngine();
 
-    /** Stub του snapshot reader, μέχρι να παραδοθεί το E5-S6 (Squad 3). */
-    private interface SnapshotStub {
-        Optional<ExternalResult> forPuzzle(String puzzleId);
-    }
 
-    private final SnapshotStub snapshots = puzzleId -> {
-        ClassPathResource resource = new ClassPathResource("snapshots/" + puzzleId + ".json");
-        if (!resource.exists()) {
-            return Optional.empty();
-        }
-        try (InputStream in = resource.getInputStream()) {
-            return Optional.of(mapper.readValue(in, ExternalResult.class));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    };
+    private final SnapshotStore snapshots = new ClasspathSnapshotStore(mapper);
 
     @Test
     void letterIsRevealedFromTheStartAndFindingIsNot() {
@@ -154,7 +130,9 @@ class GenevaLetterPuzzleTest {
 
         Set<Rule> rules = new LinkedHashSet<>();
         for (JsonNode rule : root.path("rules")) {
-            assertThat(rule.path("type").asString()).isEqualTo("REVEAL_WHEN");
+            if (!"REVEAL_WHEN".equals(rule.path("type").asString())) {
+                continue; // ο REQUIRES_ALL του τελικού σταδίου δεν αφορά αυτόν τον γρίφο
+            }
             rules.add(new RevealWhen(
                     rule.path("id").asString(),
                     rule.path("targetEvidenceId").asString(),

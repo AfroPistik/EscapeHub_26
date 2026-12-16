@@ -14,6 +14,7 @@ const BY_CODE = {
     ALREADY_MEMBER: 'Είσαι ήδη μέλος αυτής της ομάδας.',
     INVALID_INVITE_CODE: 'Ο κωδικός πρόσκλησης είναι άκυρος.',
 
+
     NOT_A_MEMBER: 'Δεν είσαι μέλος της ομάδας αυτής της αποστολής.',
     EVIDENCE_NOT_REVEALED: 'Αυτό το στοιχείο δεν έχει αποκαλυφθεί ακόμα.',
     EVIDENCE_ALREADY_IN_JOURNAL: 'Το στοιχείο υπάρχει ήδη στο ημερολόγιο.',
@@ -43,6 +44,7 @@ const DEFAULT = 'Κάτι πήγε στραβά. Δοκίμασε ξανά.'
 export function friendlyMessage(status, body) {
     if (body?.code && BY_CODE[body.code]) return BY_CODE[body.code]
     if (BY_STATUS[status]) return BY_STATUS[status]
+
     if (status >= 500) return 'Προέκυψε πρόβλημα στον διακομιστή. Δοκίμασε ξανά σε λίγο.'
     if (body?.message) return body.message
     return FALLBACK[status] || DEFAULT

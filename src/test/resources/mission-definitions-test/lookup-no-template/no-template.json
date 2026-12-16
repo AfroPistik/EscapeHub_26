@@ -1,0 +1,8 @@
+{
+  "id": "no-template",
+  "title": "No template",
+  "description": "x",
+  "puzzles": [
+    { "id": "portrait-spouse", "description": "x", "solution": null, "puzzleType": "external-lookup", "prerequisitePuzzleIds": [] }
+  ]
+}

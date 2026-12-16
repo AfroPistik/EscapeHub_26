@@ -18,7 +18,7 @@ import java.util.Set;
 /**
  * Μικρός ορισμός αποστολής ΜΟΝΟ για tests, με δικό του id (test-mission).
  * Φορτώνεται ρητά με @Import από όσα tests τον χρειάζονται. Είναι @Primary γιατί ο
- * EmptyMissionDefinitionProvider (@Component) υπάρχει πάντα στο context.
+ * JsonMissionDefinitionProvider (@Component) υπάρχει πάντα στο context.
  *
  * stage-start (ανοιχτό): γρίφος p-open, απάντηση "1816" → αποκαλύπτει ev-a.
  * stage-final (κλειδωμένο): γρίφος p-final, απάντηση "frankenstein".

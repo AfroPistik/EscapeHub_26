@@ -70,7 +70,7 @@ class SessionDetailsIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.startedAt").exists())
                 .andExpect(jsonPath("$.completedAt").isEmpty())
                 .andExpect(jsonPath("$.durationSeconds").isEmpty())
-                .andExpect(jsonPath("$.progressPercent").isEmpty())
+                .andExpect(jsonPath("$.progressPercent").value(0))
                 .andExpect(jsonPath("$.solvedPuzzleIds").isEmpty());
     }
 
