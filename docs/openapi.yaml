@@ -219,6 +219,94 @@ components:
             type: string
           example: [ev-letter, ev-map]
 
+    AddJournalNoteRequest:
+      type: object
+      required:
+        - content
+      properties:
+        evidenceId:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: Journal evidence the note is about. Omit or null for a general note of the team.
+          example: letter-shelley
+        content:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Trimmed by the server. Must not be blank.
+          example: Γενεύη 1816;
+
+    JournalNoteResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        evidenceId:
+          type: string
+          nullable: true
+          description: null for a general note
+        content:
+          type: string
+        authorUserId:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+
+    AddEvidenceLinkRequest:
+      type: object
+      required:
+        - firstEvidenceId
+        - secondEvidenceId
+      properties:
+        firstEvidenceId:
+          type: string
+          maxLength: 100
+          example: ev-b
+        secondEvidenceId:
+          type: string
+          maxLength: 100
+          description: Must differ from firstEvidenceId. The pair is unordered, so (A, B) and (B, A) are the same link.
+          example: ev-a
+        label:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: Optional text describing the connection.
+          example: Mary Shelley ↔ Frankenstein
+
+    EvidenceLinkResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        firstEvidenceId:
+          type: string
+          description: Stored in normalized order, so it is not necessarily the id sent first.
+        secondEvidenceId:
+          type: string
+        label:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    AddEvidenceLinkResponse:
+      type: object
+      properties:
+        link:
+          $ref: '#/components/schemas/EvidenceLinkResponse'
+        newlyUnlockedStageIds:
+          type: array
+          items:
+            type: string
+          description: Stages unlocked because the connected evidence now matches a combination rule. Empty if the engine did not accept a combination; the link is saved either way.
+
     ActionRejectedResponse:
       type: object
       description: The mission engine rejected the action; the session state did not change. Clients must rely on code, not message. No other fields (e.g. remaining attempts, hints) are returned.
@@ -380,6 +468,9 @@ components:
             - OWNER_CANNOT_REMOVE_SELF
             - EXTERNAL_SERVICE_UNAVAILABLE
             - EXTERNAL_BAD_GATEWAY
+            - SESSION_NOT_ACTIVE
+            - EVIDENCE_NOT_IN_JOURNAL
+            - EVIDENCE_ALREADY_LINKED
           description: Application error code. Must match ErrorCode.java.
         message:
           type: string
@@ -810,10 +901,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/ActionRejectedResponse'
 
-  /sessions/{id}/lookup:
-    get:
-      summary: Look up a person or a book in an external source
-      description: "Required access: Member of the session's team. Searches a public source (Wikidata or Open Library) so the player can solve external-lookup puzzles. The puzzle answer is submitted separately to POST /sessions/{id}/answers and is checked against the stored snapshot, not against this live result."
+  /sessions/{id}/journal/notes:
+    post:
+      summary: Add a note to the shared journal
+      description: "Required access: Member of the session's team. The note is general, or attached to a revealed evidence that is already in the journal."
       security:
         - sessionAuth: []
       parameters:
@@ -823,40 +914,21 @@ paths:
           schema:
             type: integer
             format: int64
-        - name: source
-          in: query
-          required: true
-          description: External source, case-insensitive
-          schema:
-            type: string
-            enum:
-              - wikidata
-              - openlibrary
-        - name: type
-          in: query
-          required: true
-          schema:
-            type: string
-            enum:
-              - PERSON
-              - BOOK
-        - name: term
-          in: query
-          required: true
-          description: Search term, 1 to 200 characters after trimming
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 200
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddJournalNoteRequest'
       responses:
         '200':
-          description: Search results (the list is empty when nothing was found)
+          description: The saved note
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LookupResponse'
+                $ref: '#/components/schemas/JournalNoteResponse'
         '400':
-          description: Missing or invalid parameter, or unsupported source (VALIDATION_ERROR)
+          description: Validation error (VALIDATION_ERROR), e.g. blank content
           content:
             application/json:
               schema:
@@ -868,7 +940,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Not a member of the session's team (NOT_A_MEMBER)
+          description: Not a member of the session's team (NOT_A_MEMBER) or the evidence is not revealed yet (EVIDENCE_NOT_REVEALED)
           content:
             application/json:
               schema:
@@ -879,18 +951,148 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '502':
-          description: The external source returned an error or an invalid response (EXTERNAL_BAD_GATEWAY)
+        '409':
+          description: The session is not active (SESSION_NOT_ACTIVE) or the evidence is not in the journal (EVIDENCE_NOT_IN_JOURNAL)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '503':
-          description: Too many requests (RATE_LIMIT_EXCEEDED) or the external source is temporarily unavailable (EXTERNAL_SERVICE_UNAVAILABLE)
+    get:
+      summary: List the notes of the shared journal
+      description: "Required access: Member of the session's team"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Notes of the session, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JournalNoteResponse'
+        '401':
+          description: Not authenticated
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the session's team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /sessions/{id}/journal/links:
+    post:
+      summary: Link two journal evidence items
+      description: "Required access: Member of the session's team. The pair is unordered. The whole connected set of evidence is then sent to the mission engine as a combination; if the engine rejects it, the link is still saved."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddEvidenceLinkRequest'
+      responses:
+        '200':
+          description: The saved link and the stages it unlocked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddEvidenceLinkResponse'
+        '400':
+          description: Validation error (VALIDATION_ERROR), e.g. the two ids are the same or missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not a member of the session's team (NOT_A_MEMBER) or one of the evidence items is not revealed yet (EVIDENCE_NOT_REVEALED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The session is not active (SESSION_NOT_ACTIVE), an evidence is not in the journal (EVIDENCE_NOT_IN_JOURNAL) or the pair is already linked (EVIDENCE_ALREADY_LINKED, also for simultaneous requests)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      summary: List the evidence links of the shared journal
+      description: "Required access: Member of the session's team"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Links of the session, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EvidenceLinkResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the session's team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /teams:
     post:
       summary: Create a new team

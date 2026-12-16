@@ -72,6 +72,12 @@
       "title": "Διαδρομή Πορτρέτου",
       "connectedStageIds": [],
       "requiredPuzzleIds": ["portrait-identify", "portrait-spouse"]
+    },
+    {
+      "id": "final-archive",
+      "title": "Τελικό αρχείο",
+      "connectedStageIds": [],
+      "requiredPuzzleIds": []
     }
   ],
   "puzzles": [
@@ -79,6 +85,7 @@
       "id": "villa-diodati-lookup-1816",
       "description": "Αναζητήστε τη Mary Shelley στο Wikidata. Ποιον παντρεύτηκε το 1816; Γράψτε το πλήρες όνομα στα αγγλικά.",
       "solution": null,
+      "answerTemplate": "{spouse}",
       "puzzleType": "external-lookup",
       "prerequisitePuzzleIds": []
     },
@@ -86,6 +93,7 @@
       "id": "book-prometheus",
       "description": "Το βιβλίο χωρίς εξώφυλλο έχει μόνο τον υπότιτλο «The Modern Prometheus». Βρείτε το στο Open Library: ποιος το έγραψε και ποια χρονιά εκδόθηκε πρώτη φορά; Γράψτε όνομα συγγραφέα και έτος, π.χ. «Όνομα Επώνυμο 1900».",
       "solution": null,
+      "answerTemplate": "{author} {firstPublishYear}",
       "puzzleType": "external-lookup",
       "prerequisitePuzzleIds": []
     },
@@ -100,6 +108,7 @@
       "id": "portrait-spouse",
       "description": "Αναζήτησέ την στο Wikidata. Ποιο από τα τρία ονόματα της πίσω όψης είναι του συζύγου της (spouse); Γράψε το ολόκληρο στα αγγλικά.",
       "solution": null,
+      "answerTemplate": "{spouse}",
       "puzzleType": "external-lookup",
       "prerequisitePuzzleIds": ["portrait-identify"]
     }
@@ -122,6 +131,12 @@
       "id": "rule-reveal-person",
       "targetEvidenceId": "person",
       "conditionPuzzleId": "portrait-spouse"
+    },
+    {
+      "type": "REQUIRES_ALL",
+      "id": "r-final-archive",
+      "targetStageId": "final-archive",
+      "requiredEvidenceIds": ["geneva-1816", "person", "book"]
     }
   ],
   "initialUnlockedStageIds": ["stage-letter", "stage-book", "stage-portrait"],
