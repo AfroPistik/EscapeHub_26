@@ -36,12 +36,20 @@ public class SessionAccessService {
         MissionSession session = missionSessionRepository.findById(sessionId)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Session not found"));
 
-        Long userId = currentUserService.getCurrentUserId();
-
-        if (!teamMemberRepository.existsByTeamIdAndUserId(session.getTeamId(), userId)) {
-            throw new ForbiddenException(ErrorCode.NOT_A_MEMBER, "User is not a member of this team");
-        }
+        requireTeamMember(session.getTeamId());
 
         return session;
+    }
+
+    /**
+     * Περνά μόνο αν ο συνδεδεμένος χρήστης είναι μέλος της ομάδας, αλλιώς 403 (NOT_A_MEMBER).
+     */
+    @Transactional(readOnly = true)
+    public void requireTeamMember(Long teamId) {
+        Long userId = currentUserService.getCurrentUserId();
+
+        if (!teamMemberRepository.existsByTeamIdAndUserId(teamId, userId)) {
+            throw new ForbiddenException(ErrorCode.NOT_A_MEMBER, "User is not a member of this team");
+        }
     }
 }

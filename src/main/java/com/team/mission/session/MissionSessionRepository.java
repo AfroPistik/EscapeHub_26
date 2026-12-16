@@ -9,4 +9,6 @@ public interface MissionSessionRepository extends JpaRepository<MissionSession, 
     boolean existsByTeamIdAndMissionIdAndStatus(Long teamId, String missionId, MissionSessionStatus status);
 
     Optional<MissionSession> findByTeamIdAndMissionIdAndStatus(Long teamId, String missionId, MissionSessionStatus status);
+
+    Optional<MissionSession> findFirstByTeamIdAndStatusOrderByIdDesc(Long teamId, MissionSessionStatus status);
 }
