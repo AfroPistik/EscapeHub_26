@@ -13,6 +13,7 @@
 - Multi-stage Dockerfile, workflow δημοσίευσης image στο GHCR με το version tag του release (μόνο μετά από επιτυχή tests), έλεγχος του Docker build στα PR και docker-compose που τρέχει την εφαρμογή μαζί με την PostgreSQL (E12-S3).
 - Frontend: μητρώο οθονών (panel registry), Layout με NavBar και Footer (έκδοση και commit) και φιλικά μηνύματα σφαλμάτων API (E15-S1, Μέρος 1).
 - Η αποστολή Villa Diodati παίζεται πλέον μέσα στην εφαρμογή: ο `JsonMissionDefinitionProvider` φορτώνει τους ορισμούς από τα `missions/*.json` στην εκκίνηση (κανόνες `REVEAL_WHEN` και `REQUIRES_ALL`), οι λύσεις των γρίφων external-lookup βγαίνουν από τα snapshots με `answerTemplate`, και το τελικό στάδιο `final-archive` ξεκλειδώνει όταν βρεθούν τα ευρήματα και των τριών διαδρομών. Χαλασμένο αρχείο ή γρίφος χωρίς λύση σταματούν την εκκίνηση. Αφαιρέθηκε η προσωρινή `EmptyMissionDefinitionProvider` (E7, #237).
+- Frontend: οθόνη αποστολής `/sessions/:id` με πάνελ διαδρομών και προόδου, φόρμα απάντησης γρίφου και κοινό ημερολόγιο στοιχείων, με φιλικά μηνύματα σφαλμάτων (E15-S2, #138)
 
 ## [0.1.0] - 2026-11-30
 
