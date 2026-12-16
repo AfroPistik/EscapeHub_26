@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { sessionsApi } from '../api/sessionsApi'
 import { teamsApi } from '../api/teamsApi'
@@ -9,6 +9,8 @@ import RoutesPanel from '../components/RoutesPanel'
 export default function MissionPage() {
   const { id } = useParams()
 
+  // Το id της session που δείχνει η σελίδα αυτή τη στιγμή (null μετά το unmount).
+  // Μια απάντηση που έρχεται αργά για άλλο id αγνοείται, ώστε να μη γράφει σε λάθος state.
   const currentId = useRef(id)
   useEffect(() => {
     currentId.current = id
@@ -21,7 +23,7 @@ export default function MissionPage() {
   const [entries, setEntries] = useState([])
   const [usernames, setUsernames] = useState({})
   const [loading, setLoading] = useState(true)
-  const [pageError, setPageError] = useState('')
+  const [pageError, setPageError] = useState('') // 403/404 κ.λπ.: δεν δείχνουμε την οθόνη
   const [journalLoading, setJournalLoading] = useState(false)
   const [journalError, setJournalError] = useState('')
   const [actionError, setActionError] = useState('')
@@ -36,6 +38,7 @@ export default function MissionPage() {
     return s
   }, [id])
 
+  // Οι διαδρομές είναι δευτερεύουσες: αν αποτύχουν, δείχνουμε μήνυμα μόνο στο πάνελ τους.
   const loadRoutes = useCallback(async () => {
     try {
       const data = await sessionsApi.getRoutes(id)
@@ -69,6 +72,7 @@ export default function MissionPage() {
       try {
         const s = await loadSession()
         if (!active || !s) return
+        // τα ονόματα των μελών είναι δευτερεύοντα: αν αποτύχουν, δείχνουμε «άγνωστο μέλος»
         teamsApi.getMembers(s.teamId)
           .then(members => active && setUsernames(Object.fromEntries(members.map(m => [m.userId, m.username]))))
           .catch(() => {})
@@ -91,7 +95,7 @@ export default function MissionPage() {
       await loadJournal()
     } catch (err) {
       setActionError(err.message)
-      if (err.code === 'EVIDENCE_ALREADY_IN_JOURNAL') await loadJournal()
+      if (err.code === 'EVIDENCE_ALREADY_IN_JOURNAL') await loadJournal() // κάποιος άλλος πρόλαβε
     } finally {
       setAddingId(null)
     }
@@ -114,7 +118,9 @@ export default function MissionPage() {
 
   const submitAnswer = async (puzzleId, answer) => {
     setActionStatus('')
-    await sessionsApi.submitAnswer(id, puzzleId, answer)
+    await sessionsApi.submitAnswer(id, puzzleId, answer) // σφάλμα εδώ: το δείχνει η φόρμα
+    // Από εδώ και κάτω η απάντηση έχει γίνει δεκτή. Αν αποτύχει μόνο η ανανέωση,
+    // δεν είναι σφάλμα της φόρμας (αλλιώς μια νέα υποβολή θα έδινε PUZZLE_ALREADY_SOLVED).
     setActionError('')
     try {
       await Promise.all([loadSession(), loadRoutes()])

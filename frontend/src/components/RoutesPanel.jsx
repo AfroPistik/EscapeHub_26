@@ -1,4 +1,5 @@
-﻿export default function RoutesPanel({
+// T1: διαδρομές, πρόοδος και στοιχεία της αποστολής.
+export default function RoutesPanel({
   routes,
   routesError,
   session,
@@ -7,57 +8,62 @@
   onInspectItem,
   addingId,
   inspectingId,
-  readOnly,
+  readOnly = false,
 }) {
-  const revealed = session.revealedEvidenceIds || []
-  const solved = session.solvedPuzzleIds || []
+  const percent = session.progressPercent
 
   return (
     <section aria-labelledby="routes-title">
       <h2 id="routes-title">Πρόοδος και διαδρομές</h2>
+
       <p>
-        Πρόοδος: <strong>{session.progressPercent}%</strong>{' '}
-        <progress aria-label="Πρόοδος αποστολής" value={session.progressPercent} max={100} />
+        Πρόοδος: <strong>{percent == null ? '—' : `${percent}%`}</strong>{' '}
+        {percent != null && <progress value={percent} max="100" aria-label="Πρόοδος αποστολής" />}
       </p>
 
       <h3>Διαδρομές</h3>
-      {routesError && <p role="alert">{routesError}</p>}
-      <ul>
-        {routes.map(r => (
-          <li key={r.stageId}>
-            {r.title} — {r.solvedPuzzles}/{r.totalPuzzles} γρίφοι{' '}
-            {r.completed
-              ? '✓ ολοκληρώθηκε'
-              : r.unlocked
-                ? '(ξεκλείδωτη)'
-                : '(κλειδωμένη)'}
-          </li>
-        ))}
-      </ul>
-
-      <h3>Στοιχεία ({revealed.length})</h3>
-      {revealed.length === 0 ? (
-        <p>Δεν έχουν αποκαλυφθεί στοιχεία ακόμα.</p>
+      {routesError ? (
+        <p role="alert">{routesError}</p>
+      ) : routes.length === 0 ? (
+        <p>Δεν υπάρχουν διαδρομές.</p>
       ) : (
         <ul>
-          {revealed.map(evId => {
+          {routes.map(r => (
+            <li key={r.stageId}>
+              {r.title} — {r.solvedPuzzles}/{r.totalPuzzles} γρίφοι
+              {r.completed ? ' ✓ ολοκληρώθηκε' : !r.unlocked ? ' (κλειδωμένη)' : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h3>Στοιχεία ({session.revealedEvidenceIds.length})</h3>
+      {session.revealedEvidenceIds.length === 0 ? (
+        <p>Δεν έχει αποκαλυφθεί κανένα στοιχείο ακόμα.</p>
+      ) : (
+        <ul>
+          {session.revealedEvidenceIds.map(evId => {
             const added = inJournalIds.has(evId)
             const busyAdd = addingId === evId
             const busyInspect = inspectingId === evId
             return (
               <li key={evId}>
                 {evId}{' '}
-                <button
-                  type="button"
-                  onClick={() => onInspectItem(evId)}
-                  disabled={readOnly || busyInspect || busyAdd}
-                >
-                  {busyInspect ? 'Έλεγχος...' : 'Έλεγχος'}
-                </button>{' '}
+                {onInspectItem && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onInspectItem(evId)}
+                      disabled={readOnly || busyInspect || busyAdd}
+                    >
+                      {busyInspect ? 'Έλεγχος...' : 'Έλεγχος'}
+                    </button>{' '}
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => onAddToJournal(evId)}
-                  disabled={readOnly || added || busyAdd || busyInspect}
+                  disabled={added || readOnly || busyAdd || busyInspect}
                 >
                   {added ? 'Στο ημερολόγιο' : busyAdd ? 'Προσθήκη...' : 'Προσθήκη στο ημερολόγιο'}
                 </button>
@@ -67,12 +73,12 @@
         </ul>
       )}
 
-      <h3>Γρίφοι που λύθηκαν ({solved.length})</h3>
-      {solved.length === 0 ? (
-        <p>Δεν έχει λυθεί κάποιος γρίφος ακόμα.</p>
+      <h3>Γρίφοι που λύθηκαν ({session.solvedPuzzleIds.length})</h3>
+      {session.solvedPuzzleIds.length === 0 ? (
+        <p>Δεν έχει λυθεί κανένας γρίφος ακόμα.</p>
       ) : (
         <ul>
-          {solved.map(pId => <li key={pId}>{pId} ✓</li>)}
+          {session.solvedPuzzleIds.map(pid => <li key={pid}>{pid} ✓</li>)}
         </ul>
       )}
     </section>
