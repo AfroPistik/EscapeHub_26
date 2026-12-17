@@ -51,12 +51,17 @@ components:
       properties:
         username:
           type: string
+          minLength: 3
+          maxLength: 30
         email:
           type: string
           format: email
+          maxLength: 255
         password:
           type: string
           format: password
+          minLength: 8
+          maxLength: 72
 
     LoginRequest:
       type: object
@@ -78,6 +83,9 @@ components:
       properties:
         name:
           type: string
+          minLength: 3
+          maxLength: 50
+          description: Leading and trailing spaces are removed before the length is checked.
 
     JoinTeamRequest:
       type: object
@@ -533,8 +541,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: Validation error (email or password missing or blank)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Invalid credentials
+          description: Invalid credentials (INVALID_CREDENTIALS)
           content:
             application/json:
               schema:
@@ -558,8 +572,9 @@ paths:
 
   /auth/me:
     get:
-      summary: Get current authenticated user profile
-      description: "Required access: Authenticated user"
+      summary: Get current authenticated user profile (deprecated, use /users/me)
+      description: "Required access: Authenticated user. Deprecated alias of GET /users/me, kept for compatibility; same response."
+      deprecated: true
       security:
         - sessionAuth: []
       responses:
@@ -590,6 +605,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /missions/{id}/start:
     post:
@@ -1205,6 +1226,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TeamResponse'
+        '400':
+          description: Validation error (invite code missing or blank)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Not authenticated
           content:
@@ -1252,40 +1279,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: User is not a member of this team
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Team not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-
-    delete:
-      summary: Disband / delete a team
-      description: "Required access: Team OWNER only"
-      security:
-        - sessionAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
-      responses:
-        '204':
-          description: Team deleted
-        '401':
-          description: Not authenticated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: Only the team OWNER can delete the team
           content:
             application/json:
               schema:
