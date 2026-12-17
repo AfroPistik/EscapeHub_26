@@ -270,6 +270,16 @@ describe('MissionPage: διορθώσεις review', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Λάθος απάντηση. Δοκίμασε ξανά.'))
   })
 
+  it('γρίφος με προαπαιτούμενο που δεν έχει λυθεί δείχνει το αντίστοιχο μήνυμα', async () => {
+    sessionsApi.submitAnswer.mockRejectedValue(
+      new ApiError(409, { code: 'PREREQUISITE_NOT_SOLVED', message: 'Prerequisite not solved' }))
+    renderPage()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Κωδικός γρίφου'), 'portrait-spouse')
+    await user.type(screen.getByLabelText('Απάντηση'), 'Percy')
+    await user.click(screen.getByRole('button', { name: 'Υποβολή' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Πρώτα πρέπει να λυθεί ένας προηγούμενος γρίφος.'))
+  })
   it('κενά πεδία δεν στέλνονται', async () => {
     renderPage()
     const user = userEvent.setup()
