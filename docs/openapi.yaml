@@ -694,6 +694,45 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /teams/{teamId}/sessions/active:
+    get:
+      summary: Get the active mission session of a team
+      description: "Required access: Member of the team. Returns the newest ACTIVE session, in the same shape as GET /sessions/{id}."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The active session of the team, with its saved progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetailsResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The team has no active session (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /sessions/{id}/answers:
     post:
       summary: Submit an answer to a puzzle
@@ -751,7 +790,7 @@ paths:
                   - $ref: '#/components/schemas/ErrorResponse'
                   - $ref: '#/components/schemas/ActionRejectedResponse'
         '409':
-          description: The session is already completed (CONFLICT), or puzzle already solved (PUZZLE_ALREADY_SOLVED, MISSION_NOT_ACTIVE)
+          description: The session is already completed (CONFLICT), or puzzle already solved (PUZZLE_ALREADY_SOLVED, MISSION_NOT_ACTIVE), or another action on the same session was saved at the same moment (CONFLICT, retry the request)
           content:
             application/json:
               schema:
@@ -822,7 +861,7 @@ paths:
                   - $ref: '#/components/schemas/ErrorResponse'
                   - $ref: '#/components/schemas/ActionRejectedResponse'
         '409':
-          description: The session is already completed (CONFLICT), or evidence already revealed (ALREADY_REVEALED, MISSION_NOT_ACTIVE)
+          description: The session is already completed (CONFLICT), or evidence already revealed (ALREADY_REVEALED, MISSION_NOT_ACTIVE), or another action on the same session was saved at the same moment (CONFLICT, retry the request)
           content:
             application/json:
               schema:
@@ -887,7 +926,7 @@ paths:
                   - $ref: '#/components/schemas/ErrorResponse'
                   - $ref: '#/components/schemas/ActionRejectedResponse'
         '409':
-          description: The session is already completed (CONFLICT), or stage already unlocked (STAGE_ALREADY_UNLOCKED, MISSION_NOT_ACTIVE)
+          description: The session is already completed (CONFLICT), or stage already unlocked (STAGE_ALREADY_UNLOCKED, MISSION_NOT_ACTIVE), or another action on the same session was saved at the same moment (CONFLICT, retry the request)
           content:
             application/json:
               schema:
