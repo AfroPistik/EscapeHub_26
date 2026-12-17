@@ -1,4 +1,5 @@
-
+// T3: πάνελ ημερολογίου. Δείχνει τις καταχωρήσεις με τη σειρά που τις επιστρέφει το
+// GET /api/sessions/{id}/journal (κατά χρόνο προσθήκης), χωρίς δεύτερη ταξινόμηση.
 const formatTime = iso =>
   new Date(iso).toLocaleString('el-GR', { dateStyle: 'short', timeStyle: 'short' })
 

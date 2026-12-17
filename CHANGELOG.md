@@ -6,6 +6,7 @@
 ## [Unreleased]
 
 ### Προστέθηκαν
+- Frontend: έλεγχος στοιχείου (inspectItem / /inspect στο mock server), νέοι κωδικοί σφαλμάτων στοιχείων και διορθώσεις review στην οθόνη αποστολής (#244).
 - Σημειώσεις και συσχετίσεις στο κοινό ημερολόγιο: `POST/GET /api/sessions/{id}/journal/notes` και `/journal/links`, σύνδεση δύο στοιχείων ανεξαρτήτως σειράς (μοναδική και στη βάση, ακόμη και σε ταυτόχρονα αιτήματα), αποστολή του συνδεδεμένου συνόλου ως `CombineEvidence` και νέοι κωδικοί σφάλματος `EVIDENCE_NOT_IN_JOURNAL` και `EVIDENCE_ALREADY_LINKED` (E4-S3).
 - Retry με εκθετική αναμονή και jitter και circuit breaker για τις εξωτερικές πηγές, με αντιστοίχιση σφαλμάτων σε HTTP 503 (προσωρινή μη διαθεσιμότητα) και 502 (μη έγκυρη απάντηση) (E5-S5, #191).
 - Snapshot-first για τις σωστές απαντήσεις των γρίφων: `SnapshotStore`, `SnapshotFirstResolver` (με fallback και επικύρωση με live), εργαλείο ανανέωσης `SnapshotRefreshTool`, ADR 004 και test ότι η αλλαγή της ζωντανής απάντησης δεν αλλάζει τη σωστή απάντηση (E5-S6, #197).

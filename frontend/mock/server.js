@@ -233,6 +233,21 @@ app.post('/api/sessions/:id/journal', requireAuth, requireSession, (req, res) =>
   res.status(201).json(entry)
 })
 
+app.post('/api/sessions/:id/inspect', requireAuth, requireSession, (req, res) => {
+  const s = req.session
+  if (s.status !== 'ACTIVE') {
+    return fail(res, 409, 'SESSION_NOT_ACTIVE', 'Η αποστολή δεν είναι ενεργή')
+  }
+  const itemId = (req.body?.itemId || '').trim()
+  if (!itemId) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'Απαιτείται το itemId')
+  }
+  if (s.revealedEvidenceIds.includes(itemId)) {
+    return fail(res, 409, 'ALREADY_REVEALED', `Το στοιχείο '${itemId}' έχει ήδη αποκαλυφθεί`)
+  }
+  s.revealedEvidenceIds.push(itemId)
+  res.json(details(s))
+})
 app.post('/api/sessions/:id/answers', requireAuth, requireSession, (req, res) => {
   const s = req.session
   const { puzzleId = '', answer = '' } = req.body || {}

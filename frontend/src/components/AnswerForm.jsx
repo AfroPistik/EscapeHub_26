@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-
+// T2: φόρμα απάντησης γρίφου. Τα σφάλματα API εμφανίζονται ως φιλικά μηνύματα (T4).
 export default function AnswerForm({ onSubmit, disabled = false }) {
   const [puzzleId, setPuzzleId] = useState('')
   const [answer, setAnswer] = useState('')
