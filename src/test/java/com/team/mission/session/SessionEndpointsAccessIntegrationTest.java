@@ -1,3 +1,4 @@
+
 package com.team.mission.session;
 
 import com.team.IntegrationTestBase;
@@ -29,11 +30,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Κάθε endpoint κάτω από /api/sessions/** πρέπει να ελέγχει την πρόσβαση μέλους.
- * Το test στέλνει έγκυρο σώμα σε κάθε POST (το @Valid τρέχει πριν από τον έλεγχο μέλους,
- * οπότε με άκυρο σώμα θα παίρναμε 400 και όχι 403).
- * Αν προστεθεί νέο endpoint κάτω από /api/sessions και δεν μπει στη λίστα ENDPOINTS,
- * αποτυγχάνει το everySessionEndpointIsCoveredByThisTest.
+ * - Κάθε endpoint κάτω από /api/sessions/** πρέπει να ελέγχει την πρόσβαση μέλους.
+ * - Το test στέλνει έγκυρο σώμα σε κάθε POST (το @Valid τρέχει πριν από τον έλεγχο μέλους,
+ *   οπότε με άκυρο σώμα θα παίρναμε 400 και όχι 403).
+ * - Αν προστεθεί νέο endpoint κάτω από /api/sessions και δεν μπει στη λίστα ENDPOINTS,
+ *   αποτυγχάνει το everySessionEndpointIsCoveredByThisTest.
  */
 class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
 
@@ -50,6 +51,7 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
             new Endpoint("POST", "/api/sessions/{id}/inspect", "{\"itemId\":\"ev-b\"}"),
             new Endpoint("POST", "/api/sessions/{id}/combine", "{\"evidenceIds\":[\"ev-a\",\"ev-b\"]}"),
             new Endpoint("GET", "/api/sessions/{id}/routes", null),
+            new Endpoint("GET", "/api/sessions/{id}/lookup", null),
             new Endpoint("GET", "/api/sessions/{id}/final-stage", null),
             new Endpoint("GET", "/api/sessions/{id}/final-archive", null),
             new Endpoint("POST", "/api/sessions/{id}/journal", "{\"evidenceId\":\"ev-a\"}"),
@@ -67,12 +69,14 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
     }
 
     @Autowired
+    
     private MissionSessionRepository missionSessionRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @Autowired
+    
     @Qualifier("requestMappingHandlerMapping")
     private RequestMappingHandlerMapping handlerMapping;
 
@@ -80,6 +84,7 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
     private MockHttpSession carol;
 
     @AfterEach
+    
     void cleanUpAfterTest() {
         jdbcTemplate.execute("TRUNCATE team_members, teams, users RESTART IDENTITY CASCADE");
     }
@@ -137,6 +142,7 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
     }
 
     @ParameterizedTest
+    
     @MethodSource("endpoints")
     void withoutLogin_isUnauthorized(Endpoint endpoint) throws Exception {
         mvc.perform(build(endpoint, 1L, null))
@@ -145,6 +151,7 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    
     void everySessionEndpointIsCoveredByThisTest() {
         Set<String> registered = new TreeSet<>();
         for (RequestMappingInfo info : handlerMapping.getHandlerMethods().keySet()) {
