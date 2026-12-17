@@ -393,6 +393,50 @@ components:
           type: integer
           example: 60
 
+    LookupItem:
+      type: object
+      description: One search result (a person or a book) with its properties from the external source
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        properties:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LookupResponse:
+      type: object
+      required:
+        - source
+        - type
+        - term
+        - retrievedAt
+        - results
+      properties:
+        source:
+          type: string
+          example: wikidata
+        type:
+          type: string
+          enum:
+            - PERSON
+            - BOOK
+        term:
+          type: string
+          example: Mary Shelley
+        retrievedAt:
+          type: string
+          format: date-time
+        results:
+          type: array
+          description: Empty when nothing was found
+          items:
+            $ref: '#/components/schemas/LookupItem'
     ErrorResponse:
       type: object
       required:
