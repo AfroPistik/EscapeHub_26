@@ -13,7 +13,6 @@ vi.mock('../api/sessionsApi', () => ({
     getRoutes: vi.fn(),
     getJournal: vi.fn(),
     addJournalEntry: vi.fn(),
-    inspectItem: vi.fn(),
     submitAnswer: vi.fn(),
   },
 }))
@@ -222,20 +221,6 @@ describe('MissionPage: διορθώσεις review', () => {
     expect(await screen.findByRole('heading', { name: /Ημερολόγιο \(2\)/ })).toBeInTheDocument()
   })
 
-  it('ο έλεγχος στοιχείου καλεί το inspectItem και ανανεώνει την οθόνη', async () => {
-    sessionsApi.inspectItem.mockResolvedValue({})
-    renderPage()
-    const user = userEvent.setup()
-    const inspectButtons = await screen.findAllByRole('button', { name: 'Έλεγχος' })
-    sessionsApi.getSession.mockResolvedValue({
-      ...SESSION,
-      revealedEvidenceIds: ['book', 'person', 'new-clue'],
-    })
-    await user.click(inspectButtons[0])
-    expect(sessionsApi.inspectItem).toHaveBeenCalledWith('7', 'book')
-    expect(await screen.findByText('new-clue')).toBeInTheDocument()
-  })
-
   it('διπλή προσθήκη (409) δείχνει φιλικό μήνυμα', async () => {
     sessionsApi.getJournal.mockResolvedValueOnce([])
     sessionsApi.addJournalEntry.mockRejectedValue(
@@ -272,7 +257,7 @@ describe('MissionPage: διορθώσεις review', () => {
 
   it('γρίφος με προαπαιτούμενο που δεν έχει λυθεί δείχνει το αντίστοιχο μήνυμα', async () => {
     sessionsApi.submitAnswer.mockRejectedValue(
-      new ApiError(409, { code: 'PREREQUISITE_NOT_SOLVED', message: 'Prerequisite not solved' }))
+      new ApiError(400, { code: 'PREREQUISITE_NOT_SOLVED', message: 'Prerequisite not solved' }))
     renderPage()
     const user = userEvent.setup()
     await user.type(await screen.findByLabelText('Κωδικός γρίφου'), 'portrait-spouse')
@@ -280,6 +265,7 @@ describe('MissionPage: διορθώσεις review', () => {
     await user.click(screen.getByRole('button', { name: 'Υποβολή' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Πρώτα πρέπει να λυθεί ένας προηγούμενος γρίφος.'))
   })
+
   it('κενά πεδία δεν στέλνονται', async () => {
     renderPage()
     const user = userEvent.setup()

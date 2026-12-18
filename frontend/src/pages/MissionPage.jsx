@@ -27,9 +27,7 @@ export default function MissionPage() {
   const [journalLoading, setJournalLoading] = useState(false)
   const [journalError, setJournalError] = useState('')
   const [actionError, setActionError] = useState('')
-  const [actionStatus, setActionStatus] = useState('')
   const [addingId, setAddingId] = useState(null)
-  const [inspectingId, setInspectingId] = useState(null)
 
   const loadSession = useCallback(async () => {
     const s = await sessionsApi.getSession(id)
@@ -88,7 +86,6 @@ export default function MissionPage() {
 
   const addToJournal = async evidenceId => {
     setActionError('')
-    setActionStatus('')
     setAddingId(evidenceId)
     try {
       await sessionsApi.addJournalEntry(id, evidenceId)
@@ -101,23 +98,7 @@ export default function MissionPage() {
     }
   }
 
-  const inspectItem = async itemId => {
-    setActionError('')
-    setActionStatus('')
-    setInspectingId(itemId)
-    try {
-      await sessionsApi.inspectItem(id, itemId)
-      await Promise.all([loadSession(), loadRoutes()])
-      setActionStatus(`Ο έλεγχος του στοιχείου «${itemId}» ολοκληρώθηκε.`)
-    } catch (err) {
-      setActionError(err.message)
-    } finally {
-      setInspectingId(null)
-    }
-  }
-
   const submitAnswer = async (puzzleId, answer) => {
-    setActionStatus('')
     await sessionsApi.submitAnswer(id, puzzleId, answer) // σφάλμα εδώ: το δείχνει η φόρμα
     // Από εδώ και κάτω η απάντηση έχει γίνει δεκτή. Αν αποτύχει μόνο η ανανέωση,
     // δεν είναι σφάλμα της φόρμας (αλλιώς μια νέα υποβολή θα έδινε PUZZLE_ALREADY_SOLVED).
@@ -147,7 +128,6 @@ export default function MissionPage() {
       <Link to={`/teams/${session.teamId}`}>← Πίσω στην ομάδα</Link>
       <h1>Αποστολή: {session.missionId}</h1>
       {completed && <p role="status">Η αποστολή ολοκληρώθηκε.</p>}
-      {actionStatus && <p role="status">{actionStatus}</p>}
       {actionError && <p role="alert">{actionError}</p>}
 
       <RoutesPanel
@@ -156,9 +136,7 @@ export default function MissionPage() {
         session={session}
         inJournalIds={inJournalIds}
         onAddToJournal={addToJournal}
-        onInspectItem={inspectItem}
         addingId={addingId}
-        inspectingId={inspectingId}
         readOnly={completed}
       />
       <AnswerForm onSubmit={submitAnswer} disabled={completed} />

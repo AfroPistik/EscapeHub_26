@@ -1,14 +1,6 @@
 // T1: διαδρομές, πρόοδος και στοιχεία της αποστολής.
 export default function RoutesPanel({
-  routes,
-  routesError,
-  session,
-  inJournalIds,
-  onAddToJournal,
-  onInspectItem,
-  addingId,
-  inspectingId,
-  readOnly = false,
+  routes, routesError, session, inJournalIds, onAddToJournal, addingId, readOnly = false,
 }) {
   const percent = session.progressPercent
 
@@ -44,28 +36,15 @@ export default function RoutesPanel({
         <ul>
           {session.revealedEvidenceIds.map(evId => {
             const added = inJournalIds.has(evId)
-            const busyAdd = addingId === evId
-            const busyInspect = inspectingId === evId
             return (
               <li key={evId}>
                 {evId}{' '}
-                {onInspectItem && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => onInspectItem(evId)}
-                      disabled={readOnly || busyInspect || busyAdd}
-                    >
-                      {busyInspect ? 'Έλεγχος...' : 'Έλεγχος'}
-                    </button>{' '}
-                  </>
-                )}
                 <button
                   type="button"
                   onClick={() => onAddToJournal(evId)}
-                  disabled={added || readOnly || busyAdd || busyInspect}
+                  disabled={added || readOnly || addingId === evId}
                 >
-                  {added ? 'Στο ημερολόγιο' : busyAdd ? 'Προσθήκη...' : 'Προσθήκη στο ημερολόγιο'}
+                  {added ? 'Στο ημερολόγιο' : addingId === evId ? 'Προσθήκη...' : 'Προσθήκη στο ημερολόγιο'}
                 </button>
               </li>
             )
