@@ -1039,7 +1039,7 @@ paths:
   /sessions/{id}/journal/links:
     post:
       summary: Link two journal evidence items
-      description: "Required access: Member of the session's team. The pair is unordered. The whole connected set of evidence is then sent to the mission engine as a combination; if the engine rejects it, the link is still saved."
+      description: "Required access: Member of the session's team. The pair is unordered. The whole connected set of evidence is then sent to the mission engine as a combination; if the engine rejects it, the link is still saved.  If two members change the session state at the same time, the request is retried automatically (up to 5 times); only if the conflict persists it returns 409 CONFLICT and the client should retry."
       security:
         - sessionAuth: []
       parameters:
