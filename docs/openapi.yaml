@@ -471,6 +471,8 @@ components:
             - SESSION_NOT_ACTIVE
             - EVIDENCE_NOT_IN_JOURNAL
             - EVIDENCE_ALREADY_LINKED
+            - ALREADY_CONTRIBUTED
+            - PART_ALREADY_TAKEN
           description: Application error code. Must match ErrorCode.java.
         message:
           type: string
@@ -790,7 +792,7 @@ paths:
                   - $ref: '#/components/schemas/ErrorResponse'
                   - $ref: '#/components/schemas/ActionRejectedResponse'
         '409':
-          description: The session is already completed (CONFLICT), or puzzle already solved (PUZZLE_ALREADY_SOLVED, MISSION_NOT_ACTIVE), or another action on the same session was saved at the same moment (CONFLICT, retry the request)
+          description: The session is already completed (CONFLICT), or puzzle already solved (PUZZLE_ALREADY_SOLVED, MISSION_NOT_ACTIVE), or, for a collaborative puzzle, the user already contributed a part (ALREADY_CONTRIBUTED) or a teammate already gave that part (PART_ALREADY_TAKEN), or another action on the same session was saved at the same moment (CONFLICT, retry the request)
           content:
             application/json:
               schema:
@@ -807,7 +809,7 @@ paths:
   /sessions/{id}/collaborative/{puzzleId}:
     get:
       summary: Contribution status of a collaborative puzzle
-      description: "Required access: Member of the session's team. state is NOT_STARTED, WAITING_FOR_PARTNER or SOLVED. The same body is returned by POST /sessions/{id}/answers when a part was accepted but the puzzle is not solved yet. Answers to a collaborative puzzle have the form PART_A:value."
+      description: "Required access: Member of the session's team. state is NOT_STARTED, WAITING_FOR_PARTNER or SOLVED. The same body is returned by POST /sessions/{id}/answers when a part was accepted but the puzzle is not solved yet. Answers to a collaborative puzzle have the form PART_A:value (see POST /sessions/{id}/answers)."
       security:
         - sessionAuth: []
       parameters:
@@ -844,8 +846,24 @@ paths:
                   myPartId:
                     type: string
                     nullable: true
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the session's team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: Session or collaborative puzzle not found
+          description: Session or collaborative puzzle not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /sessions/{id}/inspect:
     post:
