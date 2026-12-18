@@ -10,6 +10,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.generator.EventType;
@@ -28,6 +29,11 @@ public class MissionSession {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** Optimistic locking: αν δύο ενέργειες γράψουν ταυτόχρονα, η δεύτερη αποτυγχάνει (409). */
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     @Column(name = "team_id", nullable = false)
     private Long teamId;
@@ -63,6 +69,10 @@ public class MissionSession {
 
     public Long getId() {
         return id;
+    }
+
+    public long getVersion() {
+        return version;
     }
 
     public Long getTeamId() {
