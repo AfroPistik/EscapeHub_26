@@ -148,3 +148,39 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
     
     @MethodSource("endpoints")
     void withoutLogin_isUnauthorized(Endpoint endpoint) throws Exception {
+        mvc.perform(build(endpoint, 1L, null))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    
+    void everySessionEndpointIsCoveredByThisTest() {
+        Set<String> registered = new TreeSet<>();
+        for (RequestMappingInfo info : handlerMapping.getHandlerMethods().keySet()) {
+            var patterns = info.getPathPatternsCondition();
+            if (patterns == null) {
+                continue;
+            }
+            for (String pattern : patterns.getPatternValues()) {
+                if (!pattern.startsWith("/api/sessions")) {
+                    continue;
+                }
+                Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
+                if (methods.isEmpty()) {
+                    registered.add("ANY " + pattern);
+                }
+                for (RequestMethod method : methods) {
+                    registered.add(method + " " + pattern);
+                }
+            }
+        }
+        Set<String> tested = ENDPOINTS.stream()
+                .map(Endpoint::toString)
+                .collect(Collectors.toCollection(TreeSet::new));
+
+        assertEquals(tested, registered,
+                "Υπάρχει endpoint κάτω από /api/sessions που δεν είναι στη λίστα ENDPOINTS. "
+                        + "Πρόσθεσέ το και βεβαιώσου ότι καλεί requireMemberAccess.");
+    }
+}
