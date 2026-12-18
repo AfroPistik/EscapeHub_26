@@ -62,6 +62,7 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
             new Endpoint("POST", "/api/sessions/{id}/journal/links",
                     "{\"firstEvidenceId\":\"ev-a\",\"secondEvidenceId\":\"ev-b\",\"label\":\"σύνδεση\"}"),
             new Endpoint("GET", "/api/sessions/{id}/journal/links", null)
+            new Endpoint("GET", "/api/sessions/{id}/collaborative/{puzzleId}", null)
     );
 
     static Stream<Endpoint> endpoints() {
