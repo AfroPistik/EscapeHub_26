@@ -219,6 +219,94 @@ components:
             type: string
           example: [ev-letter, ev-map]
 
+    AddJournalNoteRequest:
+      type: object
+      required:
+        - content
+      properties:
+        evidenceId:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: Journal evidence the note is about. Omit or null for a general note of the team.
+          example: letter-shelley
+        content:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Trimmed by the server. Must not be blank.
+          example: Γενεύη 1816;
+
+    JournalNoteResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        evidenceId:
+          type: string
+          nullable: true
+          description: null for a general note
+        content:
+          type: string
+        authorUserId:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+
+    AddEvidenceLinkRequest:
+      type: object
+      required:
+        - firstEvidenceId
+        - secondEvidenceId
+      properties:
+        firstEvidenceId:
+          type: string
+          maxLength: 100
+          example: ev-b
+        secondEvidenceId:
+          type: string
+          maxLength: 100
+          description: Must differ from firstEvidenceId. The pair is unordered, so (A, B) and (B, A) are the same link.
+          example: ev-a
+        label:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: Optional text describing the connection.
+          example: Mary Shelley ↔ Frankenstein
+
+    EvidenceLinkResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        firstEvidenceId:
+          type: string
+          description: Stored in normalized order, so it is not necessarily the id sent first.
+        secondEvidenceId:
+          type: string
+        label:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    AddEvidenceLinkResponse:
+      type: object
+      properties:
+        link:
+          $ref: '#/components/schemas/EvidenceLinkResponse'
+        newlyUnlockedStageIds:
+          type: array
+          items:
+            type: string
+          description: Stages unlocked because the connected evidence now matches a combination rule. Empty if the engine did not accept a combination; the link is saved either way.
+
     ActionRejectedResponse:
       type: object
       description: The mission engine rejected the action; the session state did not change. Clients must rely on code, not message. No other fields (e.g. remaining attempts, hints) are returned.
@@ -305,6 +393,50 @@ components:
           type: integer
           example: 60
 
+    LookupItem:
+      type: object
+      description: One search result (a person or a book) with its properties from the external source
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        properties:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LookupResponse:
+      type: object
+      required:
+        - source
+        - type
+        - term
+        - retrievedAt
+        - results
+      properties:
+        source:
+          type: string
+          example: wikidata
+        type:
+          type: string
+          enum:
+            - PERSON
+            - BOOK
+        term:
+          type: string
+          example: Mary Shelley
+        retrievedAt:
+          type: string
+          format: date-time
+        results:
+          type: array
+          description: Empty when nothing was found
+          items:
+            $ref: '#/components/schemas/LookupItem'
     ErrorResponse:
       type: object
       required:
@@ -336,6 +468,9 @@ components:
             - OWNER_CANNOT_REMOVE_SELF
             - EXTERNAL_SERVICE_UNAVAILABLE
             - EXTERNAL_BAD_GATEWAY
+            - SESSION_NOT_ACTIVE
+            - EVIDENCE_NOT_IN_JOURNAL
+            - EVIDENCE_ALREADY_LINKED
           description: Application error code. Must match ErrorCode.java.
         message:
           type: string
@@ -559,6 +694,45 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /teams/{teamId}/sessions/active:
+    get:
+      summary: Get the active mission session of a team
+      description: "Required access: Member of the team. Returns the newest ACTIVE session, in the same shape as GET /sessions/{id}."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The active session of the team, with its saved progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetailsResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The team has no active session (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /sessions/{id}/answers:
     post:
       summary: Submit an answer to a puzzle
@@ -616,7 +790,7 @@ paths:
                   - $ref: '#/components/schemas/ErrorResponse'
                   - $ref: '#/components/schemas/ActionRejectedResponse'
         '409':
-          description: The session is already completed (CONFLICT), or puzzle already solved (PUZZLE_ALREADY_SOLVED, MISSION_NOT_ACTIVE)
+          description: The session is already completed (CONFLICT), or puzzle already solved (PUZZLE_ALREADY_SOLVED, MISSION_NOT_ACTIVE), or another action on the same session was saved at the same moment (CONFLICT, retry the request)
           content:
             application/json:
               schema:
@@ -629,6 +803,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ActionRejectedResponse'
+
+  /sessions/{id}/collaborative/{puzzleId}:
+    get:
+      summary: Contribution status of a collaborative puzzle
+      description: "Required access: Member of the session's team. state is NOT_STARTED, WAITING_FOR_PARTNER or SOLVED. The same body is returned by POST /sessions/{id}/answers when a part was accepted but the puzzle is not solved yet. Answers to a collaborative puzzle have the form PART_A:value."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: puzzleId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The status for the current user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  puzzleId:
+                    type: string
+                  state:
+                    type: string
+                    enum: [NOT_STARTED, WAITING_FOR_PARTNER, SOLVED]
+                  totalParts:
+                    type: integer
+                  contributedPartIds:
+                    type: array
+                    items:
+                      type: string
+                  myPartId:
+                    type: string
+                    nullable: true
+        '404':
+          description: Session or collaborative puzzle not found
 
   /sessions/{id}/inspect:
     post:
@@ -687,7 +904,7 @@ paths:
                   - $ref: '#/components/schemas/ErrorResponse'
                   - $ref: '#/components/schemas/ActionRejectedResponse'
         '409':
-          description: The session is already completed (CONFLICT), or evidence already revealed (ALREADY_REVEALED, MISSION_NOT_ACTIVE)
+          description: The session is already completed (CONFLICT), or evidence already revealed (ALREADY_REVEALED, MISSION_NOT_ACTIVE), or another action on the same session was saved at the same moment (CONFLICT, retry the request)
           content:
             application/json:
               schema:
@@ -752,7 +969,7 @@ paths:
                   - $ref: '#/components/schemas/ErrorResponse'
                   - $ref: '#/components/schemas/ActionRejectedResponse'
         '409':
-          description: The session is already completed (CONFLICT), or stage already unlocked (STAGE_ALREADY_UNLOCKED, MISSION_NOT_ACTIVE)
+          description: The session is already completed (CONFLICT), or stage already unlocked (STAGE_ALREADY_UNLOCKED, MISSION_NOT_ACTIVE), or another action on the same session was saved at the same moment (CONFLICT, retry the request)
           content:
             application/json:
               schema:
@@ -765,6 +982,198 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ActionRejectedResponse'
+
+  /sessions/{id}/journal/notes:
+    post:
+      summary: Add a note to the shared journal
+      description: "Required access: Member of the session's team. The note is general, or attached to a revealed evidence that is already in the journal."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddJournalNoteRequest'
+      responses:
+        '200':
+          description: The saved note
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JournalNoteResponse'
+        '400':
+          description: Validation error (VALIDATION_ERROR), e.g. blank content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not a member of the session's team (NOT_A_MEMBER) or the evidence is not revealed yet (EVIDENCE_NOT_REVEALED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The session is not active (SESSION_NOT_ACTIVE) or the evidence is not in the journal (EVIDENCE_NOT_IN_JOURNAL)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      summary: List the notes of the shared journal
+      description: "Required access: Member of the session's team"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Notes of the session, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JournalNoteResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the session's team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /sessions/{id}/journal/links:
+    post:
+      summary: Link two journal evidence items
+      description: "Required access: Member of the session's team. The pair is unordered. The whole connected set of evidence is then sent to the mission engine as a combination; if the engine rejects it, the link is still saved."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddEvidenceLinkRequest'
+      responses:
+        '200':
+          description: The saved link and the stages it unlocked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddEvidenceLinkResponse'
+        '400':
+          description: Validation error (VALIDATION_ERROR), e.g. the two ids are the same or missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not a member of the session's team (NOT_A_MEMBER) or one of the evidence items is not revealed yet (EVIDENCE_NOT_REVEALED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The session is not active (SESSION_NOT_ACTIVE), an evidence is not in the journal (EVIDENCE_NOT_IN_JOURNAL) or the pair is already linked (EVIDENCE_ALREADY_LINKED, also for simultaneous requests)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      summary: List the evidence links of the shared journal
+      description: "Required access: Member of the session's team"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Links of the session, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EvidenceLinkResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the session's team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /teams:
     post:
