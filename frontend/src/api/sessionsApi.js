@@ -6,4 +6,6 @@ export const sessionsApi = {
   getJournal: id => api.get(`/sessions/${id}/journal`),
   addJournalEntry: (id, evidenceId) => api.post(`/sessions/${id}/journal`, { evidenceId }),
   submitAnswer: (id, puzzleId, answer) => api.post(`/sessions/${id}/answers`, { puzzleId, answer }),
+  getContent: id => api.get(`/sessions/${id}/content`),
+  inspectItem: (id, itemId) => api.post(`/sessions/${id}/inspect`, { itemId }),
 }
