@@ -249,6 +249,34 @@ describe('MissionPage: διορθώσεις review', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Σωστή απάντηση!')
   })
 
+  it('η μπάρα προόδου ενημερώνεται μετά από σωστή απάντηση χωρίς ανανέωση σελίδας', async () => {
+    sessionsApi.submitAnswer.mockResolvedValue({})
+    renderPage()
+    const user = userEvent.setup()
+    expect(await screen.findByRole('progressbar')).toHaveAttribute('aria-valuenow', '40')
+    await user.type(screen.getByLabelText('Κωδικός γρίφου'), 'portrait-identify')
+    await user.type(screen.getByLabelText('Απάντηση'), 'Mary Shelley')
+    sessionsApi.getSession.mockResolvedValue({ ...SESSION, progressPercent: 60 })
+    await user.click(screen.getByRole('button', { name: 'Υποβολή' }))
+    await waitFor(() => expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '60'))
+  })
+
+  it('progressPercent null: ουδέτερη κατάσταση στην οθόνη, όχι «0%» ούτε σφάλμα', async () => {
+    sessionsApi.getSession.mockResolvedValue({ ...SESSION, progressPercent: null })
+    renderPage()
+    expect(await screen.findByText('Δεν είναι διαθέσιμη ακόμα')).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(screen.queryByText('0%')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('progressPercent 100: δείχνει ένδειξη ολοκλήρωσης στη μπάρα', async () => {
+    sessionsApi.getSession.mockResolvedValue({ ...SESSION, status: 'COMPLETED', progressPercent: 100 })
+    renderPage()
+    expect(await screen.findByTestId('progress-complete')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
+  })
+
   it('λάθος απάντηση (422) δείχνει φιλικό μήνυμα', async () => {
     sessionsApi.submitAnswer.mockRejectedValue(
       new ApiError(422, { code: 'INCORRECT_ANSWER', message: 'Incorrect answer' }))
