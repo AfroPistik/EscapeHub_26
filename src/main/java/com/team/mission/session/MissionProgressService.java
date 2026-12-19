@@ -23,6 +23,9 @@ import com.team.puzzle.SequencePuzzleType;
 import com.team.user.CurrentUserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.team.puzzle.ExternalLookupPuzzleType;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import java.util.Map;
 import java.util.Optional;
@@ -72,9 +75,12 @@ public class MissionProgressService {
             if (sequence.isPresent()) {
                 return applySequenceStep(sessionId, session, definition, sequence.get(), submit);
             }
+            Optional<Puzzle> lookup = findExternalLookupPuzzle(definition, submit.puzzleId());
+            if (lookup.isPresent()) {
+                return applyExternalLookup(sessionId, session, definition, lookup.get(), submit);
+            }
         }
-        return applyToEngine(sessionId, session, definition, action);
-    }
+        return applyToEngine(sessionId, session, definition, action);}
 
     private ApplyResult applySequenceStep(long sessionId, MissionSession session, MissionDefinition definition,
                                           Puzzle puzzle, SubmitAnswer step) {
@@ -113,6 +119,53 @@ public class MissionProgressService {
         }
         return result;
     }
+
+        /**
+         * Γρίφοι external-lookup (E5-S6): η απάντηση κρίνεται από το snapshot μέσω του
+         * {@code ExternalLookupPuzzleType} / {@code SnapshotFirstResolver}, και όχι από το puzzle.solution().
+         */
+        private ApplyResult applyExternalLookup(long sessionId, MissionSession session, MissionDefinition definition,
+                Puzzle puzzle, SubmitAnswer submit) {
+            MissionState state = session.toState();
+            // Κλειδωμένος, ήδη λυμένος κ.λπ.: τη σωστή απόρριψη τη δίνει η μηχανή.
+            if (!engine.canPerform(definition, state, submit)) {
+                return engine.apply(definition, state, submit);
+            }
+
+            Map<String, Object> config = Map.of(ExternalLookupPuzzleType.ANSWER_TEMPLATE_KEY, puzzle.answerTemplate());
+            PuzzleContext context = new PuzzleContext(sessionId, currentUserService.getCurrentUserId(), puzzle.id());
+            PuzzleResult result = puzzleTypes.get(ExternalLookupPuzzleType.NAME).evaluate(config, submit.answer(), context);
+            if (result != PuzzleResult.SOLVED) {
+                return new Rejected(RejectionReason.INCORRECT_ANSWER, "Incorrect answer");
+            }
+
+            // Η απάντηση επικυρώθηκε από το snapshot. Η μηχανή συγκρίνει ξανά με το puzzle.solution(), που
+            // μπορεί να είναι null· της δίνουμε ορισμό όπου η λύση είναι η απάντηση που μόλις κρίθηκε σωστή.
+            String solved = submit.answer().strip();
+            MissionDefinition resolved = withSolution(definition, puzzle, solved);
+            return applyToEngine(sessionId, session, resolved, new SubmitAnswer(puzzle.id(), solved));
+        }
+
+        private static MissionDefinition withSolution(MissionDefinition definition, Puzzle puzzle, String solution) {
+            Set<Puzzle> puzzles = definition.puzzles().stream()
+                    .map(p -> p.id().equals(puzzle.id())
+                            ? new Puzzle(p.id(), p.description(), solution, p.puzzleType(),
+                            p.prerequisitePuzzleIds(), p.answerTemplate())
+                            : p)
+                    .collect(Collectors.toUnmodifiableSet());
+            return new MissionDefinition(definition.id(), definition.title(), definition.description(),
+                    definition.evidences(), definition.stages(), puzzles, definition.rules(),
+                    definition.initialUnlockedStageIds(), definition.initialRevealedEvidenceIds());
+        }
+
+        // Μόνο γρίφοι external-lookup με answerTemplate. Όσοι έχουν ρητή λύση χωρίς template μένουν στη μηχανή.
+        private Optional<Puzzle> findExternalLookupPuzzle(MissionDefinition definition, String puzzleId) {
+            return definition.puzzles().stream()
+                    .filter(p -> p.id().equals(puzzleId))
+                    .filter(p -> ExternalLookupPuzzleType.NAME.equalsIgnoreCase(p.puzzleType()))
+                    .filter(p -> p.answerTemplate() != null && !p.answerTemplate().isBlank())
+                    .findFirst();
+        }
 
     private Optional<Puzzle> findSequencePuzzle(MissionDefinition definition, String puzzleId) {
         return definition.puzzles().stream()

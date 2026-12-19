@@ -12,6 +12,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.team.external.ExternalSourceRegistry;
+import com.team.external.MockExternalSource;
+import com.team.external.SnapshotFirstResolver;
+import com.team.external.SnapshotStore;
 
 class ExternalLookupPuzzleTypeTest {
 
@@ -23,14 +28,15 @@ class ExternalLookupPuzzleTypeTest {
     private static final ExternalEntity BOOK = new ExternalEntity("book-1", "Frankenstein", "",
             Map.of("author", List.of("Mary Shelley"), "firstPublishYear", List.of("1818")));
 
-    private final SnapshotProvider snapshots = puzzleId -> switch (puzzleId) {
+    private final SnapshotStore snapshots = puzzleId -> switch (puzzleId) {
         case "spouse-puzzle" -> Optional.of(new ExternalResult("wikidata", QUERY, List.of(PERSON), RETRIEVED_AT));
         case "book-puzzle" -> Optional.of(new ExternalResult("openlibrary", QUERY, List.of(BOOK), RETRIEVED_AT));
         case "empty-puzzle" -> Optional.of(new ExternalResult("wikidata", QUERY, List.of(), RETRIEVED_AT));
         default -> Optional.empty();
     };
 
-    private final ExternalLookupPuzzleType type = new ExternalLookupPuzzleType(snapshots);
+    private final ExternalLookupPuzzleType type = new ExternalLookupPuzzleType(
+            new SnapshotFirstResolver(snapshots, new ExternalSourceRegistry(List.of())));
     private final PuzzleContext spouseContext = new PuzzleContext(1L, 2L, "spouse-puzzle");
     private final PuzzleContext bookContext = new PuzzleContext(1L, 2L, "book-puzzle");
     private final Map<String, Object> spouseConfig = Map.of("answerTemplate", "{spouse}");
@@ -101,5 +107,17 @@ class ExternalLookupPuzzleTypeTest {
     void missingPropertyInSnapshotIsADataError() {
         assertThrows(IllegalArgumentException.class,
                 () -> type.evaluate(Map.of("answerTemplate", "{nothing}"), "x", spouseContext));
+    }
+    @Test
+    void changingTheLiveAnswerDoesNotChangeTheCorrectAnswer() {
+        MockExternalSource live = new MockExternalSource("wikidata").respondWith(QUERY, List.of(
+                new ExternalEntity("Q47152", "Mary Shelley", "",
+                        Map.of("spouse", List.of("Someone Else")))));
+        ExternalLookupPuzzleType withLive = new ExternalLookupPuzzleType(
+                new SnapshotFirstResolver(snapshots, new ExternalSourceRegistry(List.of(live))));
+
+        assertEquals(PuzzleResult.SOLVED, withLive.evaluate(spouseConfig, "Percy Bysshe Shelley", spouseContext));
+        assertEquals(PuzzleResult.WRONG, withLive.evaluate(spouseConfig, "Someone Else", spouseContext));
+        assertTrue(live.calls().isEmpty(), "η ζωντανή πηγή δεν καλείται για τη σωστή απάντηση");
     }
 }
