@@ -249,6 +249,64 @@ if (s.solvedPuzzleIds.length === Object.keys(PUZZLES).length) {
 }
 res.json(details(s))
 })
+
+// ---- Γρίφοι ανά διαδρομή και άνοιγμα στοιχείων (Ε15-S3) ----
+const STAGE_PUZZLES = {
+  'stage-book': ['book-prometheus'],
+  'stage-letter': ['villa-diodati-lookup-1816'],
+  'stage-portrait': ['portrait-identify', 'portrait-spouse'],
+}
+const STAGE_TITLES = {
+  'stage-book': 'Διαδρομή Βιβλίου',
+  'stage-letter': 'Διαδρομή Επιστολής',
+  'stage-portrait': 'Διαδρομή Πορτρέτου',
+}
+const PUZZLE_TEXT = {
+  'book-prometheus': 'Το βιβλίο χωρίς εξώφυλλο έχει μόνο τον υπότιτλο. Ποιο είναι;',
+  'villa-diodati-lookup-1816': 'Αναζητήστε τη Mary Shelley στο Wikidata.',
+  'portrait-identify': 'Ποια είναι η γυναίκα του πορτρέτου;',
+  'portrait-spouse': 'Αναζήτησέ την στο Wikidata. Ποιος ήταν ο σύζυγός της;',
+}
+const PREREQUISITES = { 'portrait-spouse': ['portrait-identify'] }
+const EVIDENCES = {
+  'evidence-letter-1816': { title: 'Επιστολή 1816', content: 'Γενεύη, καλοκαίρι 1816.' },
+  'ev-portrait': { title: 'Πορτρέτο', content: 'Πορτρέτο μιας νεαρής συγγραφέα.' },
+  book: { title: 'Βιβλίο', content: 'Το βιβλίο αναγνωρίστηκε.' },
+}
+
+app.get('/api/sessions/:id/content', requireAuth, requireSession, (req, res) => {
+  const s = req.session
+  const stages = Object.keys(STAGE_PUZZLES)
+    .filter(stageId => s.unlockedStageIds.includes(stageId))
+    .map(stageId => ({
+      stageId,
+      title: STAGE_TITLES[stageId],
+      puzzles: STAGE_PUZZLES[stageId].map(puzzleId => {
+        const solved = s.solvedPuzzleIds.includes(puzzleId)
+        const missing = (PREREQUISITES[puzzleId] || []).filter(p => !s.solvedPuzzleIds.includes(p))
+        const locked = !solved && missing.length > 0
+        return { puzzleId, description: locked ? null : PUZZLE_TEXT[puzzleId], solved, locked,
+          missingPrerequisiteIds: missing }
+      }),
+    }))
+  const evidences = s.revealedEvidenceIds
+    .filter(evId => EVIDENCES[evId])
+    .map(evId => ({ evidenceId: evId, title: EVIDENCES[evId].title, content: EVIDENCES[evId].content }))
+  res.json({ stages, evidences })
+})
+
+// Όπως η μηχανή: άγνωστο → 404, ήδη αποκαλυμμένο → 409, αλλιώς 403 (κλειδωμένο).
+app.post('/api/sessions/:id/inspect', requireAuth, requireSession, (req, res) => {
+  const s = req.session
+  const itemId = (req.body?.itemId || '').trim()
+  if (s.status !== 'ACTIVE') return fail(res, 400, 'MISSION_NOT_ACTIVE', 'Mission is not active')
+  if (!(itemId in EVIDENCES)) return fail(res, 404, 'EVIDENCE_NOT_FOUND', `Evidence not found: ${itemId}`)
+  if (s.revealedEvidenceIds.includes(itemId)) {
+    return fail(res, 409, 'ALREADY_REVEALED', `Evidence is already revealed: ${itemId}`)
+  }
+  return fail(res, 403, 'EVIDENCE_LOCKED', `Evidence is locked: ${itemId}`)
+})
+
 // Μέλη ομάδας (το χρησιμοποιεί το πάνελ ημερολογίου για τα ονόματα)
 app.get('/api/teams/:id/members', requireAuth, (req, res) => {
   const team = teams.find(t => t.id === Number(req.params.id))

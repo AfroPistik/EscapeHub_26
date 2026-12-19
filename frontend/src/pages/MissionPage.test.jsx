@@ -14,6 +14,8 @@ vi.mock('../api/sessionsApi', () => ({
     getJournal: vi.fn(),
     addJournalEntry: vi.fn(),
     submitAnswer: vi.fn(),
+    getContent: vi.fn(),
+    inspectItem: vi.fn(),
   },
 }))
 vi.mock('../api/teamsApi', () => ({ teamsApi: { getMembers: vi.fn() } }))
@@ -30,7 +32,7 @@ const JOURNAL = [
   { id: 1, sessionId: 7, evidenceId: 'book', addedByUserId: 10, createdAt: '2026-01-01T10:00:00Z' },
   { id: 2, sessionId: 7, evidenceId: 'person', addedByUserId: 11, createdAt: '2026-01-01T11:00:00Z' },
 ]
-
+const CONTENT = { stages: [], evidences: [] }
 const renderPage = () => render(
   <MemoryRouter initialEntries={['/sessions/7']}>
     <Routes><Route path="/sessions/:id" element={<MissionPage />} /></Routes>
@@ -43,6 +45,7 @@ describe('MissionPage', () => {
     sessionsApi.getSession.mockResolvedValue(SESSION)
     sessionsApi.getRoutes.mockResolvedValue(ROUTES)
     sessionsApi.getJournal.mockResolvedValue(JOURNAL)
+    sessionsApi.getContent.mockResolvedValue(CONTENT)
     teamsApi.getMembers.mockResolvedValue([{ userId: 10, username: 'maria' }, { userId: 11, username: 'nikos' }])
   })
 
@@ -52,6 +55,7 @@ describe('MissionPage: διορθώσεις review', () => {
     sessionsApi.getSession.mockResolvedValue(SESSION)
     sessionsApi.getRoutes.mockResolvedValue(ROUTES)
     sessionsApi.getJournal.mockResolvedValue(JOURNAL)
+    sessionsApi.getContent.mockResolvedValue(CONTENT)
     teamsApi.getMembers.mockResolvedValue([{ userId: 10, username: 'maria' }, { userId: 11, username: 'nikos' }])
   })
 
@@ -216,6 +220,7 @@ describe('MissionPage: διορθώσεις review', () => {
     const user = userEvent.setup()
     const addButtons = await screen.findAllByRole('button', { name: 'Προσθήκη στο ημερολόγιο' })
     sessionsApi.getJournal.mockResolvedValue(JOURNAL)
+    sessionsApi.getContent.mockResolvedValue(CONTENT)
     await user.click(addButtons[0])
     expect(sessionsApi.addJournalEntry).toHaveBeenCalledWith('7', 'book')
     expect(await screen.findByRole('heading', { name: /Ημερολόγιο \(2\)/ })).toBeInTheDocument()

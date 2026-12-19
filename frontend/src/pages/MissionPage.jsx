@@ -3,7 +3,9 @@ import { Link, useParams } from 'react-router-dom'
 import { sessionsApi } from '../api/sessionsApi'
 import { teamsApi } from '../api/teamsApi'
 import AnswerForm from '../components/AnswerForm'
+import EvidencePanel from '../components/EvidencePanel'
 import JournalPanel from '../components/JournalPanel'
+import PuzzlesPanel from '../components/PuzzlesPanel'
 import RoutesPanel from '../components/RoutesPanel'
 
 export default function MissionPage() {
@@ -20,6 +22,11 @@ export default function MissionPage() {
   const [session, setSession] = useState(null)
   const [routes, setRoutes] = useState([])
   const [routesError, setRoutesError] = useState('')
+  const [content, setContent] = useState({ stages: [], evidences: [] })
+  const [contentError, setContentError] = useState('')
+  const [openEvidenceIds, setOpenEvidenceIds] = useState(() => new Set())
+  const [inspectingId, setInspectingId] = useState(null)
+  const [selectedPuzzleId, setSelectedPuzzleId] = useState('')
   const [entries, setEntries] = useState([])
   const [usernames, setUsernames] = useState({})
   const [loading, setLoading] = useState(true)
@@ -45,6 +52,19 @@ export default function MissionPage() {
       setRoutesError('')
     } catch (err) {
       if (currentId.current === id) setRoutesError(err.message)
+    }
+  }, [id])
+
+  // Γρίφοι ανά διαδρομή και περιεχόμενο των αποκαλυμμένων στοιχείων.
+  // Δευτερεύον κι αυτό: αν αποτύχει, το μήνυμα φαίνεται μόνο στο πάνελ των γρίφων.
+  const loadContent = useCallback(async () => {
+    try {
+      const data = await sessionsApi.getContent(id)
+      if (currentId.current !== id) return
+      setContent(data)
+      setContentError('')
+    } catch (err) {
+      if (currentId.current === id) setContentError(err.message)
     }
   }, [id])
 
@@ -74,7 +94,7 @@ export default function MissionPage() {
         teamsApi.getMembers(s.teamId)
           .then(members => active && setUsernames(Object.fromEntries(members.map(m => [m.userId, m.username]))))
           .catch(() => {})
-        await Promise.all([loadRoutes(), loadJournal()])
+        await Promise.all([loadRoutes(), loadContent(), loadJournal()])
       } catch (err) {
         if (active) setPageError(err.message)
       } finally {
@@ -82,7 +102,7 @@ export default function MissionPage() {
       }
     })()
     return () => { active = false }
-  }, [loadSession, loadRoutes, loadJournal])
+  }, [loadSession, loadRoutes, loadContent, loadJournal])
 
   const addToJournal = async evidenceId => {
     setActionError('')
@@ -104,10 +124,48 @@ export default function MissionPage() {
     // δεν είναι σφάλμα της φόρμας (αλλιώς μια νέα υποβολή θα έδινε PUZZLE_ALREADY_SOLVED).
     setActionError('')
     try {
-      await Promise.all([loadSession(), loadRoutes()])
+      await Promise.all([loadSession(), loadRoutes(), loadContent()])
     } catch (err) {
       setActionError(`Η απάντηση καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
     }
+  }
+
+  // Άνοιγμα στοιχείου: καλεί το POST /inspect. Το 409 ALREADY_REVEALED σημαίνει ότι το στοιχείο
+  // είναι ήδη αποκαλυμμένο, άρα απλώς το ανοίγουμε. Κάθε άλλο σφάλμα (π.χ. 403 EVIDENCE_LOCKED)
+  // δείχνει μήνυμα και το περιεχόμενο δεν ανοίγει. Σε ολοκληρωμένη αποστολή δεν καλούμε το API
+  // (η μηχανή το απορρίπτει) και το στοιχείο ανοίγει μόνο για ανάγνωση.
+  const openEvidence = async evidenceId => {
+    setActionError('')
+    setInspectingId(evidenceId)
+    try {
+      if (!completed) {
+        try {
+          await sessionsApi.inspectItem(id, evidenceId)
+        } catch (err) {
+          if (err.code !== 'ALREADY_REVEALED') throw err
+        }
+      }
+      setOpenEvidenceIds(prev => new Set(prev).add(evidenceId))
+      if (!completed) {
+        try {
+          await Promise.all([loadSession(), loadRoutes(), loadContent()])
+        } catch (err) {
+          setActionError(`Το στοιχείο άνοιξε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
+        }
+      }
+    } catch (err) {
+      setActionError(err.message)
+    } finally {
+      setInspectingId(null)
+    }
+  }
+
+  const closeEvidence = evidenceId => {
+    setOpenEvidenceIds(prev => {
+      const next = new Set(prev)
+      next.delete(evidenceId)
+      return next
+    })
   }
 
   if (loading) return <p>Φόρτωση αποστολής...</p>
@@ -139,7 +197,20 @@ export default function MissionPage() {
         addingId={addingId}
         readOnly={completed}
       />
-      <AnswerForm onSubmit={submitAnswer} disabled={completed} />
+      <PuzzlesPanel
+        stages={content.stages}
+        error={contentError}
+        onSelectPuzzle={setSelectedPuzzleId}
+        readOnly={completed}
+      />
+      <EvidencePanel
+        evidences={content.evidences}
+        openIds={openEvidenceIds}
+        inspectingId={inspectingId}
+        onOpen={openEvidence}
+        onClose={closeEvidence}
+      />
+      <AnswerForm onSubmit={submitAnswer} disabled={completed} selectedPuzzleId={selectedPuzzleId} />
       <JournalPanel
         entries={entries}
         usernames={usernames}
