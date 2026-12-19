@@ -61,6 +61,7 @@ $env:APP_VERSION="0.3.0"; docker compose up
 ### Tests
 
 `./mvnw verify` (με τη βάση να τρέχει).
+Προαιρετικά tests με πραγματικές κλήσεις σε Wikidata και Open Library (δεν τρέχουν στο CI): `./mvnw test -Plive-api-tests`.
 
 ## Snapshots εξωτερικών δεδομένων
 
