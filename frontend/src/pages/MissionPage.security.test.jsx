@@ -1,10 +1,11 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { sessionsApi } from '../api/sessionsApi'
 import { teamsApi } from '../api/teamsApi'
+import { sanitizeContent } from '../security/lockedContent'
 import MissionPage from './MissionPage'
 
 // Το API client είναι mock: κανένα πραγματικό δίκτυο.
@@ -15,7 +16,12 @@ vi.mock('../api/sessionsApi', () => ({
   },
 }))
 vi.mock('../api/teamsApi', () => ({ teamsApi: { getMembers: vi.fn() } }))
-
+// Spy πάνω στο πραγματικό sanitizeContent: δείχνει αν μια απάντηση που ήρθε αργά επεξεργάστηκε καθόλου.
+vi.mock('../security/lockedContent', async importOriginal => {
+  const actual = await importOriginal()
+  return { ...actual, sanitizeContent: vi.fn(actual.sanitizeContent) }
+})
+const { sanitizeContent: realSanitizeContent } = await vi.importActual('../security/lockedContent')
 const SESSION = {
   id: 7, teamId: 3, missionId: 'villa-diodati', status: 'ACTIVE', progressPercent: 0,
   revealedEvidenceIds: ['ev-portrait'], unlockedStageIds: ['stage-portrait'], solvedPuzzleIds: [],
@@ -48,6 +54,7 @@ beforeEach(() => {
   sessionsApi.getJournal.mockResolvedValue([])
   sessionsApi.getContent.mockResolvedValue(CONTENT)
   teamsApi.getMembers.mockResolvedValue([])
+    sanitizeContent.mockImplementation(realSanitizeContent)
 })
 
 describe('403 NOT_A_MEMBER', () => {
@@ -179,5 +186,74 @@ describe('EVIDENCE_LOCKED και STAGE_LOCKED', () => {
     expect(await screen.findByText('Δεν υπάρχουν ξεκλείδωτες διαδρομές.')).toBeInTheDocument()
     expect(screen.queryByText(/Ποια είναι η γυναίκα του πορτρέτου/)).not.toBeInTheDocument()
     expect(screen.queryByText('Σωστή απάντηση!')).not.toBeInTheDocument()
+  })
+})
+
+describe('NOT_A_MEMBER σε κάθε φόρτωση και ενέργεια', () => {
+  it.each([
+    ['διαδρομές', () => sessionsApi.getRoutes],
+    ['περιεχόμενο', () => sessionsApi.getContent],
+    ['ημερολόγιο', () => sessionsApi.getJournal],
+  ])('στη φόρτωση (%s) δείχνει μόνο το μήνυμα πρόσβασης', async (_name, pick) => {
+    pick().mockRejectedValue(forbidden('NOT_A_MEMBER'))
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Δεν είσαι μέλος της ομάδας αυτής της αποστολής.')
+    expect(screen.queryByRole('heading', { name: /Αποστολή:/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Ποια είναι η γυναίκα του πορτρέτου/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Διαδρομή Πορτρέτου')).not.toBeInTheDocument()
+  })
+
+  it('στην προσθήκη στο ημερολόγιο αδειάζει την οθόνη', async () => {
+    renderPage()
+    const user = userEvent.setup()
+    const add = await screen.findByRole('button', { name: 'Προσθήκη στο ημερολόγιο' })
+    sessionsApi.addJournalEntry.mockRejectedValue(forbidden('NOT_A_MEMBER'))
+    await user.click(add)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Δεν είσαι μέλος της ομάδας αυτής της αποστολής.')
+    expect(screen.queryByRole('heading', { name: /Αποστολή:/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Ποια είναι η γυναίκα του πορτρέτου/)).not.toBeInTheDocument()
+  })
+
+  it('απάντηση που έρχεται αργά μετά το κλείδωμα δεν επεξεργάζεται ούτε αποθηκεύει περιεχόμενο', async () => {
+    let resolveContent
+    sessionsApi.getContent.mockReturnValue(new Promise(resolve => { resolveContent = resolve }))
+    sessionsApi.getRoutes.mockRejectedValue(forbidden('NOT_A_MEMBER'))
+    renderPage()
+    // το μήνυμα φαίνεται αμέσως, χωρίς να περιμένει το αίτημα που εκκρεμεί
+    expect(await screen.findByRole('alert')).toHaveTextContent('Δεν είσαι μέλος της ομάδας αυτής της αποστολής.')
+
+    await act(async () => { resolveContent(CONTENT) })
+
+    expect(sanitizeContent).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Δεν είσαι μέλος της ομάδας αυτής της αποστολής.')
+    expect(screen.queryByText(/Ποια είναι η γυναίκα του πορτρέτου/)).not.toBeInTheDocument()
+  })
+})
+
+describe('συγχρονισμός μετά από κλείδωμα', () => {
+  it('EVIDENCE_NOT_REVEALED στο ημερολόγιο: η οθόνη ξαναφορτώνεται και το στοιχείο δεν δείχνεται ως αποκαλυμμένο', async () => {
+    renderPage()
+    const user = userEvent.setup()
+    const add = await screen.findByRole('button', { name: 'Προσθήκη στο ημερολόγιο' })
+    sessionsApi.addJournalEntry.mockRejectedValue(new ApiError(422, { code: 'EVIDENCE_NOT_REVEALED' }))
+    sessionsApi.getSession.mockResolvedValue({ ...SESSION, revealedEvidenceIds: [] })
+    sessionsApi.getContent.mockResolvedValue({ stages: CONTENT.stages, evidences: [] })
+    await user.click(add)
+
+    expect(await screen.findByText('Αυτό το στοιχείο δεν έχει αποκαλυφθεί ακόμα.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Προσθήκη στο ημερολόγιο' })).not.toBeInTheDocument()
+    expect(sessionsApi.getSession).toHaveBeenCalledTimes(2)
+  })
+
+  it('αν αποτύχει ο συγχρονισμός μετά από EVIDENCE_LOCKED, δείχνεται μήνυμα και όχι σιωπή', async () => {
+    renderPage()
+    const user = userEvent.setup()
+    const button = await screen.findByRole('button', { name: 'Άνοιγμα στοιχείου Πορτρέτο' })
+    sessionsApi.inspectItem.mockRejectedValue(forbidden('EVIDENCE_LOCKED'))
+    sessionsApi.getSession.mockRejectedValue(new ApiError(500, { code: 'INTERNAL_ERROR', message: 'Σφάλμα διακομιστή' }))
+    await user.click(button)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Η οθόνη δεν ανανεώθηκε.')
+    expect(screen.queryByText('Πορτρέτο μιας νεαρής συγγραφέα.')).not.toBeInTheDocument()
   })
 })

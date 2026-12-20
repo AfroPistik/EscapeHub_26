@@ -1,12 +1,13 @@
+// @vitest-environment node
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import process from 'node:process'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 // E10/E15 (#247): αυτόματος έλεγχος αναζήτησης στον κώδικα του frontend.
 // Δεν ελέγχονται τα αρχεία tests (έχουν ψεύτικα δεδομένα).
-// Τα tests τρέχουν από τον φάκελο frontend (npm test).
-const FRONTEND = process.cwd()
+// Η διαδρομή βγαίνει από τη θέση του αρχείου, όχι από τον φάκελο που τρέχουν τα tests.
+const FRONTEND = fileURLToPath(new URL('../..', import.meta.url))
 
 function listFiles(dir) {
     return readdirSync(dir).flatMap(name => {

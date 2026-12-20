@@ -11,6 +11,8 @@ import { emptyContent, sanitizeContent } from '../security/lockedContent'
 
 // Κωδικοί 403 που σημαίνουν «αυτό είναι ακόμα κλειδωμένο»: η οθόνη συγχρονίζεται με τον server.
 const LOCKED_CODES = ['EVIDENCE_LOCKED', 'STAGE_LOCKED', 'PREREQUISITE_NOT_SOLVED']
+// Στο ημερολόγιο, το EVIDENCE_NOT_REVEALED σημαίνει ότι η οθόνη έδειχνε στοιχείο που ο server δεν θεωρεί αποκαλυμμένο.
+const JOURNAL_SYNC_CODES = [...LOCKED_CODES, 'EVIDENCE_NOT_REVEALED']
 
 // Το key κάνει κάθε αποστολή ξεχωριστό στιγμιότυπο: όταν αλλάζει το id δεν μένει
 // κανένα state (ούτε περιεχόμενο) της προηγούμενης οθόνης.
@@ -22,6 +24,8 @@ export default function MissionPage() {
 function MissionScreen({ id }) {
   // alive: η σελίδα είναι ακόμα στην οθόνη. locked: έγινε 403 NOT_A_MEMBER και η οθόνη άδειασε.
   // Μια απάντηση που έρχεται αργά, σε οποιαδήποτε από τις δύο περιπτώσεις, αγνοείται.
+  // Το locked δεν μηδενίζεται μέσα στο ίδιο στιγμιότυπο: μετά από NOT_A_MEMBER χρειάζεται
+  // νέα φόρτωση σελίδας ή άλλο id αποστολής (νέο στιγμιότυπο λόγω του key).
   const alive = useRef(true)
   const locked = useRef(false)
   useEffect(() => {
@@ -31,6 +35,8 @@ function MissionScreen({ id }) {
   const live = useCallback(() => alive.current && !locked.current, [])
 
   const [session, setSession] = useState(null)
+  // Η τελευταία session από τον server. Το loadContent τη χρειάζεται για να ελέγξει τι έχει αποκαλυφθεί.
+  const sessionRef = useRef(null)
   const [routes, setRoutes] = useState([])
   const [routesError, setRoutesError] = useState('')
   const [content, setContent] = useState(emptyContent)
@@ -50,6 +56,7 @@ function MissionScreen({ id }) {
   // 403 NOT_A_MEMBER: αδειάζουμε ΟΛΟ το state και δείχνουμε μόνο το μήνυμα πρόσβασης.
   const lockScreen = useCallback(message => {
     locked.current = true
+    sessionRef.current = null
     setSession(null)
     setRoutes([])
     setRoutesError('')
@@ -62,6 +69,7 @@ function MissionScreen({ id }) {
     setJournalError('')
     setActionError('')
     setPageError(message)
+    setLoading(false) // να μη μείνει «Φόρτωση» αν άλλα αιτήματα είναι ακόμα σε εξέλιξη
   }, [])
 
   // true όταν το σφάλμα ήταν NOT_A_MEMBER (και χειρίστηκε ήδη): ο καλών δεν κάνει τίποτα άλλο.
@@ -74,6 +82,7 @@ function MissionScreen({ id }) {
   const loadSession = useCallback(async () => {
     const s = await sessionsApi.getSession(id)
     if (!live()) return null
+    sessionRef.current = s
     setSession(s)
     return s
   }, [id, live])
@@ -93,7 +102,9 @@ function MissionScreen({ id }) {
 
   // Γρίφοι ανά διαδρομή και περιεχόμενο των αποκαλυμμένων στοιχείων.
   // Το s είναι η ΤΕΛΕΥΤΑΙΑ session από τον server: ό,τι δεν έχει αποκαλυφθεί σε αυτήν δεν μπαίνει στο state.
-  const loadContent = useCallback(async s => {
+  // Αν δεν δοθεί, χρησιμοποιείται η τελευταία γνωστή. Για φρέσκο αποτέλεσμα μετά από ενέργεια
+  // να καλείται το refresh() και όχι το loadContent() παράλληλα με το loadSession().
+  const loadContent = useCallback(async (s = sessionRef.current) => {
     try {
       const data = await sessionsApi.getContent(id)
       if (!live()) return
@@ -131,6 +142,15 @@ function MissionScreen({ id }) {
     await Promise.all([loadRoutes(), loadContent(s)])
   }, [loadSession, loadRoutes, loadContent])
 
+  // Συγχρονισμός μετά από κλείδωμα: το NOT_A_MEMBER αδειάζει την οθόνη, κάθε άλλο σφάλμα δείχνεται.
+  const resync = useCallback(async () => {
+    try {
+      await refresh()
+    } catch (err) {
+      if (!denyIfNotMember(err)) setActionError(`Η οθόνη δεν ανανεώθηκε. ${err.message}`)
+    }
+  }, [refresh, denyIfNotMember])
+
   useEffect(() => {
     let active = true
     setLoading(true)
@@ -167,6 +187,7 @@ function MissionScreen({ id }) {
       if (denyIfNotMember(err)) return
       setActionError(err.message)
       if (err.code === 'EVIDENCE_ALREADY_IN_JOURNAL') await loadJournal() // κάποιος άλλος πρόλαβε
+      if (JOURNAL_SYNC_CODES.includes(err.code)) await resync()
     } finally {
       if (live()) setAddingId(null)
     }
@@ -177,9 +198,7 @@ function MissionScreen({ id }) {
       await sessionsApi.submitAnswer(id, puzzleId, answer)
     } catch (err) {
       // Το σφάλμα το δείχνει η φόρμα. Αν όμως ήταν κλείδωμα, φέρνουμε την οθόνη στην κατάσταση του server.
-      if (!denyIfNotMember(err) && LOCKED_CODES.includes(err.code)) {
-        await refresh().catch(e => { denyIfNotMember(e) })
-      }
+      if (!denyIfNotMember(err) && LOCKED_CODES.includes(err.code)) await resync()
       throw err
     }
     // Από εδώ και κάτω η απάντηση έχει γίνει δεκτή. Αν αποτύχει μόνο η ανανέωση,
@@ -232,7 +251,7 @@ function MissionScreen({ id }) {
       setActionError(err.message)
       if (LOCKED_CODES.includes(err.code)) {
         closeEvidence(evidenceId)
-        await refresh().catch(e => { denyIfNotMember(e) })
+        await resync()
       }
     } finally {
       if (live()) setInspectingId(null)
