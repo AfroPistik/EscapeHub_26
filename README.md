@@ -11,7 +11,7 @@
 - CI/CD: GitHub Actions, Docker
 
 ## Κατάσταση
-Sprint 1: εγγραφή και είσοδος χρηστών, δημιουργία ομάδων παικτών, ένταξη με invite code, λίστα μελών και αποχώρηση. Η αφαίρεση μέλους από τον OWNER δεν έχει υλοποιηθεί ακόμα. Δες το [CHANGELOG](CHANGELOG.md) και το [QA checklist](docs/qa-checklist.md).
+Το MVP λειτουργεί από άκρη σε άκρη: εγγραφή και είσοδος, ομάδες και ένταξη με invite code, κατάλογος αποστολών, παίξιμο της αποστολής Villa Diodati (γρίφοι, στοιχεία, ημερολόγιο, τελικό στάδιο) και εξωτερικά δεδομένα από Wikidata και Open Library με snapshots. Δες το [CHANGELOG](CHANGELOG.md) και το [QA checklist](docs/qa-checklist.md).
 
 ## Ομάδα και διαδικασία
 - [Σύνθεση ομάδας και εναλλαγή Scrum Master](docs/team.md)

@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
 ### Προστέθηκαν
 - Frontend: οθόνη αποστολής με γρίφους ανά διαδρομή (κλειδωμένοι αν έχουν προαπαιτούμενο), άνοιγμα στοιχείων με `POST /api/sessions/{id}/inspect`, προεπιλογή του κωδικού γρίφου στη φόρμα απάντησης και φιλικά μηνύματα για `EVIDENCE_LOCKED`, `ALREADY_REVEALED`, `EVIDENCE_NOT_FOUND`. Νέο endpoint `GET /api/sessions/{id}/content` με τους γρίφους των ξεκλείδωτων σταδίων και το περιεχόμενο μόνο των αποκαλυμμένων στοιχείων (E15, #244).
 - Σημειώσεις και συσχετίσεις στο κοινό ημερολόγιο: `POST/GET /api/sessions/{id}/journal/notes` και `/journal/links`, σύνδεση δύο στοιχείων ανεξαρτήτως σειράς (μοναδική και στη βάση, ακόμη και σε ταυτόχρονα αιτήματα), αποστολή του συνδεδεμένου συνόλου ως `CombineEvidence` και νέοι κωδικοί σφάλματος `EVIDENCE_NOT_IN_JOURNAL` και `EVIDENCE_ALREADY_LINKED` (E4-S3).
@@ -18,6 +20,10 @@
 - Frontend: οθόνη αποστολής `/sessions/:id` με πάνελ διαδρομών και προόδου, φόρμα απάντησης γρίφου και κοινό ημερολόγιο στοιχείων, με φιλικά μηνύματα σφαλμάτων (E15-S2, #138)
 - Plugin Checkstyle στο `pom.xml` (έλεγχος μόνο του κώδικα Java στο `src/main`, με το `checkstyle.xml`) και βήμα Checkstyle στο CI. Τα resources (π.χ. `final-archives/*.properties` με μεγάλες γραμμές κειμένου) και τα tests εξαιρούνται (E12).
 - Προαιρετικά tests `@Tag("live-api")` με πραγματικές κλήσεις σε Wikidata και Open Library, εκτός του βασικού CI (`./mvnw test -Plive-api-tests`) (E5).
+- Client Open Library (`OpenLibraryExternalSource`): αναζήτηση βιβλίου ανά τίτλο με συγγραφείς και πρώτη χρονιά έκδοσης, στην κοινή διεπαφή `ExternalSource` με το Wikidata (E5-S3).
+
+### Διορθώθηκαν
+- Το `ci.yml` δηλώνει `workflow_call`, ώστε το workflow δημοσίευσης του Docker image να τρέχει τα tests πριν το publish (E12-S3).
 
 ## [0.1.0] - 2026-11-30
 
@@ -37,16 +43,10 @@
 - Αποχώρηση μέλους από ομάδα, με απαγόρευση για τον OWNER (`DELETE /api/teams/{id}/members/me`) (US-13).
 - Αφαίρεση μέλους από τον OWNER (`DELETE /api/teams/{id}/members/{userId}`) (US-14).
 - Κοινή μορφή σφαλμάτων (`ErrorResponse`) και `GlobalExceptionHandler` (US-15).
-- Integration test για την ένταξη σε ομάδα.
 - Frontend: σελίδες εγγραφής και εισόδου, API client, route guard, logout (US-18, US-19).
 - Integration test για την ένταξη σε ομάδα και end-to-end test της ροής χρηστών και ομάδων.
 - Frontend για ομάδες: οι ομάδες μου με φόρμα δημιουργίας, ένταξη με κωδικό, λεπτομέρειες ομάδας με λίστα μελών, αποχώρηση και αφαίρεση μέλους (US-20, US-21, US-22).
 - README με οδηγίες εγκατάστασης και εκτέλεσης, CHANGELOG και QA checklist (US-03).
-
-### Δεν ολοκληρώθηκαν στο Sprint 1
-
-- Αφαίρεση μέλους από τον OWNER (US-14): το endpoint `DELETE /api/teams/{id}/members/{userId}` δεν έχει υλοποιηθεί.
-- Frontend για ομάδες: οι ομάδες μου, δημιουργία ομάδας, ένταξη με κωδικό, λεπτομέρειες και μέλη (US-20, US-21, US-22).
 
 ### Γνωστά θέματα
 
