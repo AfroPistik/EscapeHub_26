@@ -48,6 +48,7 @@
 - Integration test για την ένταξη σε ομάδα και end-to-end test της ροής χρηστών και ομάδων.
 - Frontend για ομάδες: οι ομάδες μου με φόρμα δημιουργίας, ένταξη με κωδικό, λεπτομέρειες ομάδας με λίστα μελών, αποχώρηση και αφαίρεση μέλους (US-20, US-21, US-22).
 - README με οδηγίες εγκατάστασης και εκτέλεσης, CHANGELOG και QA checklist (US-03).
+- Ταυτοχρονισμός στο κοινό ημερολόγιο: ADR 005 (unique constraints, optimistic locking με `@Version` και retry), αυτόματη επανάληψη της σύνδεσης όταν δύο μέλη αλλάζουν ταυτόχρονα την κατάσταση της session (`OptimisticRetry`, `RetryingJournalLinkService`) και integration tests με δύο threads (E4-S4).
 
 ### Γνωστά θέματα
 
