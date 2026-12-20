@@ -1,0 +1,53 @@
+// E10/E15 (#247): άμυνα στην πλευρά του client.
+// Το backend στέλνει μόνο ό,τι έχει αποκαλυφθεί. Εδώ το ελέγχουμε και δεύτερη φορά,
+// ώστε περιεχόμενο που δεν έχει αποκαλυφθεί να μην μπαίνει ποτέ στο state του React.
+// Κρατάμε μόνο τα πεδία που χρειάζεται η οθόνη (λευκή λίστα).
+
+export const emptyContent = () => ({ stages: [], evidences: [] })
+
+const asArray = value => (Array.isArray(value) ? value : [])
+
+// Κλειδωμένος γρίφος: μόνο id και προαπαιτούμενα, ποτέ περιγραφή.
+function sanitizePuzzle(p) {
+    if (p.locked) {
+        return {
+            puzzleId: p.puzzleId,
+            solved: false,
+            locked: true,
+            missingPrerequisiteIds: asArray(p.missingPrerequisiteIds),
+        }
+    }
+    return {
+        puzzleId: p.puzzleId,
+        description: p.description,
+        solved: Boolean(p.solved),
+        locked: false,
+        missingPrerequisiteIds: [],
+    }
+}
+
+/**
+ * @param raw     η απάντηση του GET /api/sessions/{id}/content
+ * @param session η τρέχουσα session (revealedEvidenceIds, unlockedStageIds)
+ */
+export function sanitizeContent(raw, session) {
+    if (!raw || typeof raw !== 'object') return emptyContent()
+
+    const revealed = new Set(asArray(session?.revealedEvidenceIds))
+    // Αν η session δεν στείλει λίστα σταδίων, δεν φιλτράρουμε στάδια (οι γρίφοι ελέγχονται ούτως ή άλλως).
+    const unlocked = Array.isArray(session?.unlockedStageIds) ? new Set(session.unlockedStageIds) : null
+
+    const stages = asArray(raw.stages)
+        .filter(st => unlocked === null || unlocked.has(st.stageId))
+        .map(st => ({
+            stageId: st.stageId,
+            title: st.title,
+            puzzles: asArray(st.puzzles).map(sanitizePuzzle),
+        }))
+
+    const evidences = asArray(raw.evidences)
+        .filter(ev => revealed.has(ev.evidenceId))
+        .map(ev => ({ evidenceId: ev.evidenceId, title: ev.title, content: ev.content }))
+
+    return { stages, evidences }
+}

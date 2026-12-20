@@ -2,6 +2,12 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 
+// Επιστροφή στην αρχική διαδρομή μετά το login (με query και hash), ποτέ στο /login ή /register.
+function returnPath(from) {
+    if (!from?.pathname || ['/login', '/register'].includes(from.pathname)) return '/teams'
+    return `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
+}
+
 export default function LoginPage() {
     const { login, sessionExpired } = useAuth()
     const navigate = useNavigate()
@@ -15,7 +21,7 @@ export default function LoginPage() {
         if (!form.email || !form.password) return setError('Συμπλήρωσε email και κωδικό')
         try {
             await login(form.email, form.password)
-            navigate(location.state?.from?.pathname || '/teams', { replace: true })
+            navigate(returnPath(location.state?.from), { replace: true })
         } catch (err) {
             setError(err.message)
         }
