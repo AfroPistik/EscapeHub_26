@@ -1,12 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 // T2: φόρμα απάντησης γρίφου. Τα σφάλματα API εμφανίζονται ως φιλικά μηνύματα (T4).
-export default function AnswerForm({ onSubmit, disabled = false }) {
-  const [puzzleId, setPuzzleId] = useState('')
+export default function AnswerForm({ onSubmit, disabled = false, selectedPuzzleId = '' }) {
+  const [puzzleId, setPuzzleId] = useState(selectedPuzzleId)
   const [answer, setAnswer] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [busy, setBusy] = useState(false)
+
+  // Όταν ο παίκτης πατά «Απάντηση» σε έναν γρίφο, ο κωδικός του μπαίνει στη φόρμα.
+  useEffect(() => {
+    if (selectedPuzzleId) setPuzzleId(selectedPuzzleId)
+  }, [selectedPuzzleId])
 
   const submit = async e => {
     e.preventDefault()
