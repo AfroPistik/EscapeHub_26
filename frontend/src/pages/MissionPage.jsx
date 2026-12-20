@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { sessionsApi } from '../api/sessionsApi'
 import { teamsApi } from '../api/teamsApi'
+import { friendlyMessage } from '../api/errors'
 import AnswerForm from '../components/AnswerForm'
 import EvidencePanel from '../components/EvidencePanel'
 import JournalPanel from '../components/JournalPanel'
@@ -16,7 +17,9 @@ export default function MissionPage() {
   const currentId = useRef(id)
   useEffect(() => {
     currentId.current = id
-    return () => { currentId.current = null }
+    return () => {
+      currentId.current = null
+    }
   }, [id])
 
   const [session, setSession] = useState(null)
@@ -35,6 +38,7 @@ export default function MissionPage() {
   const [journalError, setJournalError] = useState('')
   const [actionError, setActionError] = useState('')
   const [addingId, setAddingId] = useState(null)
+  const [combining, setCombining] = useState(false)
 
   const loadSession = useCallback(async () => {
     const s = await sessionsApi.getSession(id)
@@ -91,9 +95,16 @@ export default function MissionPage() {
         const s = await loadSession()
         if (!active || !s) return
         // τα ονόματα των μελών είναι δευτερεύοντα: αν αποτύχουν, δείχνουμε «άγνωστο μέλος»
-        teamsApi.getMembers(s.teamId)
-          .then(members => active && setUsernames(Object.fromEntries(members.map(m => [m.userId, m.username]))))
-          .catch(() => {})
+        teamsApi
+            .getMembers(s.teamId)
+            .then(
+                members =>
+                    active &&
+                    setUsernames(
+                        Object.fromEntries(members.map(m => [m.userId, m.username])),
+                    ),
+            )
+            .catch(() => {})
         await Promise.all([loadRoutes(), loadContent(), loadJournal()])
       } catch (err) {
         if (active) setPageError(err.message)
@@ -101,7 +112,9 @@ export default function MissionPage() {
         if (active) setLoading(false)
       }
     })()
-    return () => { active = false }
+    return () => {
+      active = false
+    }
   }, [loadSession, loadRoutes, loadContent, loadJournal])
 
   const addToJournal = async evidenceId => {
@@ -118,6 +131,21 @@ export default function MissionPage() {
     }
   }
 
+  const combineJournalEntries = async evidenceIds => {
+    setActionError('')
+    setCombining(true)
+    try {
+      const result = await sessionsApi.combineJournalEntries(id, { evidenceIds })
+      await Promise.all([loadJournal(), loadSession(), loadRoutes(), loadContent()])
+      return result
+    } catch (err) {
+      const message = friendlyMessage(err?.status ?? 0, err)
+      throw new Error(message)
+    } finally {
+      setCombining(false)
+    }
+  }
+
   const submitAnswer = async (puzzleId, answer) => {
     await sessionsApi.submitAnswer(id, puzzleId, answer) // σφάλμα εδώ: το δείχνει η φόρμα
     // Από εδώ και κάτω η απάντηση έχει γίνει δεκτή. Αν αποτύχει μόνο η ανανέωση,
@@ -126,9 +154,13 @@ export default function MissionPage() {
     try {
       await Promise.all([loadSession(), loadRoutes(), loadContent()])
     } catch (err) {
-      setActionError(`Η απάντηση καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
+      setActionError(
+          `Η απάντηση καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`,
+      )
     }
   }
+
+  const completed = session?.status === 'COMPLETED'
 
   // Άνοιγμα στοιχείου: καλεί το POST /inspect. Το 409 ALREADY_REVEALED σημαίνει ότι το στοιχείο
   // είναι ήδη αποκαλυμμένο, άρα απλώς το ανοίγουμε. Κάθε άλλο σφάλμα (π.χ. 403 EVIDENCE_LOCKED)
@@ -150,7 +182,9 @@ export default function MissionPage() {
         try {
           await Promise.all([loadSession(), loadRoutes(), loadContent()])
         } catch (err) {
-          setActionError(`Το στοιχείο άνοιξε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
+          setActionError(
+              `Το στοιχείο άνοιξε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`,
+          )
         }
       }
     } catch (err) {
@@ -171,53 +205,58 @@ export default function MissionPage() {
   if (loading) return <p>Φόρτωση αποστολής...</p>
   if (pageError) {
     return (
-      <main>
-        <p role="alert">{pageError}</p>
-        <Link to="/teams">Πίσω στις ομάδες μου</Link>
-      </main>
+        <main>
+          <p role="alert">{pageError}</p>
+          <Link to="/teams">Πίσω στις ομάδες μου</Link>
+        </main>
     )
   }
 
   const inJournalIds = new Set(entries.map(e => e.evidenceId))
-  const completed = session.status === 'COMPLETED'
 
   return (
-    <main>
-      <Link to={`/teams/${session.teamId}`}>← Πίσω στην ομάδα</Link>
-      <h1>Αποστολή: {session.missionId}</h1>
-      {completed && <p role="status">Η αποστολή ολοκληρώθηκε.</p>}
-      {actionError && <p role="alert">{actionError}</p>}
+      <main>
+        <Link to={`/teams/${session.teamId}`}>← Πίσω στην ομάδα</Link>
+        <h1>Αποστολή: {session.missionId}</h1>
+        {completed && <p role="status">Η αποστολή ολοκληρώθηκε.</p>}
+        {actionError && <p role="alert">{actionError}</p>}
 
-      <RoutesPanel
-        routes={routes}
-        routesError={routesError}
-        session={session}
-        inJournalIds={inJournalIds}
-        onAddToJournal={addToJournal}
-        addingId={addingId}
-        readOnly={completed}
-      />
-      <PuzzlesPanel
-        stages={content.stages}
-        error={contentError}
-        onSelectPuzzle={setSelectedPuzzleId}
-        readOnly={completed}
-      />
-      <EvidencePanel
-        evidences={content.evidences}
-        openIds={openEvidenceIds}
-        inspectingId={inspectingId}
-        onOpen={openEvidence}
-        onClose={closeEvidence}
-      />
-      <AnswerForm onSubmit={submitAnswer} disabled={completed} selectedPuzzleId={selectedPuzzleId} />
-      <JournalPanel
-        entries={entries}
-        usernames={usernames}
-        loading={journalLoading}
-        error={journalError}
-        onRefresh={loadJournal}
-      />
-    </main>
+        <RoutesPanel
+            routes={routes}
+            routesError={routesError}
+            session={session}
+            inJournalIds={inJournalIds}
+            onAddToJournal={addToJournal}
+            addingId={addingId}
+            readOnly={completed}
+        />
+        <PuzzlesPanel
+            stages={content.stages}
+            error={contentError}
+            onSelectPuzzle={setSelectedPuzzleId}
+            readOnly={completed}
+        />
+        <EvidencePanel
+            evidences={content.evidences}
+            openIds={openEvidenceIds}
+            inspectingId={inspectingId}
+            onOpen={openEvidence}
+            onClose={closeEvidence}
+        />
+        <AnswerForm
+            onSubmit={submitAnswer}
+            disabled={completed}
+            selectedPuzzleId={selectedPuzzleId}
+        />
+        <JournalPanel
+            entries={entries}
+            usernames={usernames}
+            loading={journalLoading}
+            error={journalError}
+            onRefresh={loadJournal}
+            onCombine={completed ? undefined : combineJournalEntries}
+            combining={combining}
+        />
+      </main>
   )
 }
