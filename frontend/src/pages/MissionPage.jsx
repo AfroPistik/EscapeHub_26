@@ -52,6 +52,7 @@ function MissionScreen({ id }) {
   const [journalError, setJournalError] = useState('')
   const [actionError, setActionError] = useState('')
   const [addingId, setAddingId] = useState(null)
+  const [combining, setCombining] = useState(false)
 
   // 403 NOT_A_MEMBER: αδειάζουμε ΟΛΟ το state και δείχνουμε μόνο το μήνυμα πρόσβασης.
   const lockScreen = useCallback(message => {
@@ -193,6 +194,30 @@ function MissionScreen({ id }) {
     }
   }
 
+  const combineJournalEntries = async evidenceIds => {
+    setActionError('')
+    setCombining(true)
+    try {
+      const prevUnlocked = new Set(session?.unlockedStageIds ?? [])
+      const updatedSession = await sessionsApi.combineJournalEntries(id, { evidenceIds })
+      const nextUnlocked = updatedSession?.unlockedStageIds ?? []
+      const newlyUnlocked = nextUnlocked.filter(stageId => !prevUnlocked.has(stageId))
+
+      try {
+        await Promise.all([loadJournal(), loadSession(), loadRoutes(), loadContent()])
+      } catch (err) {
+        setActionError(`Ο συνδυασμός καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
+      }
+
+      if (newlyUnlocked.length > 0) {
+        return `Επιτυχής σύνδεση! Ξεκλείδωσε: ${newlyUnlocked.join(', ')}.`
+      }
+      return 'Ο συνδυασμός ολοκληρώθηκε.'
+    } finally {
+      if (currentId.current === id) setCombining(false)
+    }
+  }
+
   const submitAnswer = async (puzzleId, answer) => {
     try {
       await sessionsApi.submitAnswer(id, puzzleId, answer)
@@ -261,52 +286,55 @@ function MissionScreen({ id }) {
   if (loading) return <p>Φόρτωση αποστολής...</p>
   if (pageError || !session) {
     return (
-      <main>
-        <p role="alert">{pageError}</p>
-        <Link to="/teams">Πίσω στις ομάδες μου</Link>
-      </main>
+        <main>
+          <p role="alert">{pageError}</p>
+          <Link to="/teams">Πίσω στις ομάδες μου</Link>
+        </main>
     )
   }
 
   const inJournalIds = new Set(entries.map(e => e.evidenceId))
 
   return (
-    <main>
-      <Link to={`/teams/${session.teamId}`}>← Πίσω στην ομάδα</Link>
-      <h1>Αποστολή: {session.missionId}</h1>
-      {completed && <p role="status">Η αποστολή ολοκληρώθηκε.</p>}
-      {actionError && <p role="alert">{actionError}</p>}
+      <main>
+        <Link to={`/teams/${session.teamId}`}>← Πίσω στην ομάδα</Link>
+        <h1>Αποστολή: {session.missionId}</h1>
+        {completed && <p role="status">Η αποστολή ολοκληρώθηκε.</p>}
+        {actionError && <p role="alert">{actionError}</p>}
 
-      <RoutesPanel
-        routes={routes}
-        routesError={routesError}
-        session={session}
-        inJournalIds={inJournalIds}
-        onAddToJournal={addToJournal}
-        addingId={addingId}
-        readOnly={completed}
-      />
-      <PuzzlesPanel
-        stages={content.stages}
-        error={contentError}
-        onSelectPuzzle={setSelectedPuzzleId}
-        readOnly={completed}
-      />
-      <EvidencePanel
-        evidences={content.evidences}
-        openIds={openEvidenceIds}
-        inspectingId={inspectingId}
-        onOpen={openEvidence}
-        onClose={closeEvidence}
-      />
-      <AnswerForm onSubmit={submitAnswer} disabled={completed} selectedPuzzleId={selectedPuzzleId} />
-      <JournalPanel
-        entries={entries}
-        usernames={usernames}
-        loading={journalLoading}
-        error={journalError}
-        onRefresh={loadJournal}
-      />
-    </main>
+        <RoutesPanel
+            routes={routes}
+            routesError={routesError}
+            session={session}
+            inJournalIds={inJournalIds}
+            onAddToJournal={addToJournal}
+            addingId={addingId}
+            readOnly={completed}
+        />
+        <PuzzlesPanel
+            stages={content.stages}
+            error={contentError}
+            onSelectPuzzle={setSelectedPuzzleId}
+            readOnly={completed}
+        />
+        <EvidencePanel
+            evidences={content.evidences}
+            openIds={openEvidenceIds}
+            inspectingId={inspectingId}
+            onOpen={openEvidence}
+            onClose={closeEvidence}
+        />
+        <AnswerForm onSubmit={submitAnswer} disabled={completed} selectedPuzzleId={selectedPuzzleId} />
+        <JournalPanel
+            entries={entries}
+            usernames={usernames}
+            evidenceTitles={evidenceTitles}
+            loading={journalLoading}
+            error={journalError}
+            onRefresh={loadJournal}
+            onCombine={completed ? undefined : combineJournalEntries}
+            combining={combining}
+        />
+      </main>
   )
 }

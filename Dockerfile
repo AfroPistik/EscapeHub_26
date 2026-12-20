@@ -4,7 +4,7 @@ WORKDIR /app
 
 # Copy the Maven wrapper and pom first so dependencies are cached between builds
 COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
+COPY mvnw pom.xml checkstyle.xml ./
 RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
 RUN ./mvnw -B -q dependency:go-offline
 

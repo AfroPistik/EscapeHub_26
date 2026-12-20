@@ -19,6 +19,8 @@
 - Γρίφος διαδοχικών ενεργειών (τύπος `sequence`): λύνεται μόνο με τη σωστή σειρά ενεργειών (π.χ. A→B→C), με αποθήκευση της προόδου της ακολουθίας στο session, επαναφορά και ενημέρωση του παίκτη σε λάθος σειρά και tests για σωστή, λάθος και μερική σειρά (E6-S3).
 - Η αποστολή Villa Diodati παίζεται πλέον μέσα στην εφαρμογή: ο `JsonMissionDefinitionProvider` φορτώνει τους ορισμούς από τα `missions/*.json` στην εκκίνηση (κανόνες `REVEAL_WHEN` και `REQUIRES_ALL`), οι λύσεις των γρίφων external-lookup βγαίνουν από τα snapshots με `answerTemplate`, και το τελικό στάδιο `final-archive` ξεκλειδώνει όταν βρεθούν τα ευρήματα και των τριών διαδρομών. Χαλασμένο αρχείο ή γρίφος χωρίς λύση σταματούν την εκκίνηση. Αφαιρέθηκε η προσωρινή `EmptyMissionDefinitionProvider` (E7, #237).
 - Frontend: οθόνη αποστολής `/sessions/:id` με πάνελ διαδρομών και προόδου, φόρμα απάντησης γρίφου και κοινό ημερολόγιο στοιχείων, με φιλικά μηνύματα σφαλμάτων (E15-S2, #138)
+- Plugin Checkstyle στο `pom.xml` (έλεγχος μόνο του κώδικα Java στο `src/main`, με το `checkstyle.xml`) και βήμα Checkstyle στο CI. Τα resources (π.χ. `final-archives/*.properties` με μεγάλες γραμμές κειμένου) και τα tests εξαιρούνται (E12).
+- Προαιρετικά tests `@Tag("live-api")` με πραγματικές κλήσεις σε Wikidata και Open Library, εκτός του βασικού CI (`./mvnw test -Plive-api-tests`) (E5).
 - Client Open Library (`OpenLibraryExternalSource`): αναζήτηση βιβλίου ανά τίτλο με συγγραφείς και πρώτη χρονιά έκδοσης, στην κοινή διεπαφή `ExternalSource` με το Wikidata (E5-S3).
 
 ### Διορθώθηκαν
