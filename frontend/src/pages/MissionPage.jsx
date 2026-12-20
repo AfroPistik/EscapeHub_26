@@ -35,6 +35,7 @@ export default function MissionPage() {
   const [journalError, setJournalError] = useState('')
   const [actionError, setActionError] = useState('')
   const [addingId, setAddingId] = useState(null)
+  const [combining, setCombining] = useState(false)
 
   const loadSession = useCallback(async () => {
     const s = await sessionsApi.getSession(id)
@@ -92,8 +93,8 @@ export default function MissionPage() {
         if (!active || !s) return
         // τα ονόματα των μελών είναι δευτερεύοντα: αν αποτύχουν, δείχνουμε «άγνωστο μέλος»
         teamsApi.getMembers(s.teamId)
-          .then(members => active && setUsernames(Object.fromEntries(members.map(m => [m.userId, m.username]))))
-          .catch(() => {})
+            .then(members => active && setUsernames(Object.fromEntries(members.map(m => [m.userId, m.username]))))
+            .catch(() => {})
         await Promise.all([loadRoutes(), loadContent(), loadJournal()])
       } catch (err) {
         if (active) setPageError(err.message)
@@ -118,6 +119,30 @@ export default function MissionPage() {
     }
   }
 
+  const combineJournalEntries = async evidenceIds => {
+    setActionError('')
+    setCombining(true)
+    try {
+      const prevUnlocked = new Set(session?.unlockedStageIds ?? [])
+      const updatedSession = await sessionsApi.combineJournalEntries(id, { evidenceIds })
+      const nextUnlocked = updatedSession?.unlockedStageIds ?? []
+      const newlyUnlocked = nextUnlocked.filter(stageId => !prevUnlocked.has(stageId))
+
+      try {
+        await Promise.all([loadJournal(), loadSession(), loadRoutes(), loadContent()])
+      } catch (err) {
+        setActionError(`Ο συνδυασμός καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
+      }
+
+      if (newlyUnlocked.length > 0) {
+        return `Επιτυχής σύνδεση! Ξεκλείδωσε: ${newlyUnlocked.join(', ')}.`
+      }
+      return 'Ο συνδυασμός ολοκληρώθηκε.'
+    } finally {
+      if (currentId.current === id) setCombining(false)
+    }
+  }
+
   const submitAnswer = async (puzzleId, answer) => {
     await sessionsApi.submitAnswer(id, puzzleId, answer) // σφάλμα εδώ: το δείχνει η φόρμα
     // Από εδώ και κάτω η απάντηση έχει γίνει δεκτή. Αν αποτύχει μόνο η ανανέωση,
@@ -129,6 +154,8 @@ export default function MissionPage() {
       setActionError(`Η απάντηση καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
     }
   }
+
+  const completed = session?.status === 'COMPLETED'
 
   // Άνοιγμα στοιχείου: καλεί το POST /inspect. Το 409 ALREADY_REVEALED σημαίνει ότι το στοιχείο
   // είναι ήδη αποκαλυμμένο, άρα απλώς το ανοίγουμε. Κάθε άλλο σφάλμα (π.χ. 403 EVIDENCE_LOCKED)
@@ -171,53 +198,58 @@ export default function MissionPage() {
   if (loading) return <p>Φόρτωση αποστολής...</p>
   if (pageError) {
     return (
-      <main>
-        <p role="alert">{pageError}</p>
-        <Link to="/teams">Πίσω στις ομάδες μου</Link>
-      </main>
+        <main>
+          <p role="alert">{pageError}</p>
+          <Link to="/teams">Πίσω στις ομάδες μου</Link>
+        </main>
     )
   }
 
   const inJournalIds = new Set(entries.map(e => e.evidenceId))
-  const completed = session.status === 'COMPLETED'
+  const evidenceTitles = Object.fromEntries(
+      (content.evidences ?? []).map(ev => [ev.evidenceId, ev.title]),
+  )
 
   return (
-    <main>
-      <Link to={`/teams/${session.teamId}`}>← Πίσω στην ομάδα</Link>
-      <h1>Αποστολή: {session.missionId}</h1>
-      {completed && <p role="status">Η αποστολή ολοκληρώθηκε.</p>}
-      {actionError && <p role="alert">{actionError}</p>}
+      <main>
+        <Link to={`/teams/${session.teamId}`}>← Πίσω στην ομάδα</Link>
+        <h1>Αποστολή: {session.missionId}</h1>
+        {completed && <p role="status">Η αποστολή ολοκληρώθηκε.</p>}
+        {actionError && <p role="alert">{actionError}</p>}
 
-      <RoutesPanel
-        routes={routes}
-        routesError={routesError}
-        session={session}
-        inJournalIds={inJournalIds}
-        onAddToJournal={addToJournal}
-        addingId={addingId}
-        readOnly={completed}
-      />
-      <PuzzlesPanel
-        stages={content.stages}
-        error={contentError}
-        onSelectPuzzle={setSelectedPuzzleId}
-        readOnly={completed}
-      />
-      <EvidencePanel
-        evidences={content.evidences}
-        openIds={openEvidenceIds}
-        inspectingId={inspectingId}
-        onOpen={openEvidence}
-        onClose={closeEvidence}
-      />
-      <AnswerForm onSubmit={submitAnswer} disabled={completed} selectedPuzzleId={selectedPuzzleId} />
-      <JournalPanel
-        entries={entries}
-        usernames={usernames}
-        loading={journalLoading}
-        error={journalError}
-        onRefresh={loadJournal}
-      />
-    </main>
+        <RoutesPanel
+            routes={routes}
+            routesError={routesError}
+            session={session}
+            inJournalIds={inJournalIds}
+            onAddToJournal={addToJournal}
+            addingId={addingId}
+            readOnly={completed}
+        />
+        <PuzzlesPanel
+            stages={content.stages}
+            error={contentError}
+            onSelectPuzzle={setSelectedPuzzleId}
+            readOnly={completed}
+        />
+        <EvidencePanel
+            evidences={content.evidences}
+            openIds={openEvidenceIds}
+            inspectingId={inspectingId}
+            onOpen={openEvidence}
+            onClose={closeEvidence}
+        />
+        <AnswerForm onSubmit={submitAnswer} disabled={completed} selectedPuzzleId={selectedPuzzleId} />
+        <JournalPanel
+            entries={entries}
+            usernames={usernames}
+            evidenceTitles={evidenceTitles}
+            loading={journalLoading}
+            error={journalError}
+            onRefresh={loadJournal}
+            onCombine={completed ? undefined : combineJournalEntries}
+            combining={combining}
+        />
+      </main>
   )
 }
