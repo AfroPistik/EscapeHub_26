@@ -1,5 +1,5 @@
 
-[change-impact.md](https://github.com/user-attachments/files/36594261/change-impact.md)
+
 # Αλλαγή απαιτήσεων: επιπτώσεις και regression baseline
 
 Προετοιμασία για το E14-S2 (#253) και ανάλυση «ποια modules και tests αγγίζονται» (E14-S1, T2).
