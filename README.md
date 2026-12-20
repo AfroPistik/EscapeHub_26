@@ -42,8 +42,7 @@ Sprint 1: εγγραφή και είσοδος χρηστών, δημιουργ�
 
 ### Εκτέλεση με Docker image
 
-Σε κάθε tag `vX.Y.Z` δημοσιεύεται στο GHCR το image της εφαρμογής (μόνο το backend) με το ίδιο version tag, και το `docker compose up` τρέχει την εφαρμογή μαζί με την PostgreSQL, χωρίς JDK ή Maven.
-
+Σε κάθε tag `vX.Y.Z` δημοσιεύεται στο GHCR το image της εφαρμογής (backend και χτισμένο frontend) με το ίδιο version tag, και το `docker compose up` τρέχει την εφαρμογή μαζί με την PostgreSQL, χωρίς JDK, Node ή Maven.
 Linux/macOS:
 ```
 APP_VERSION=0.3.0 docker compose up
@@ -54,9 +53,9 @@ Windows PowerShell:
 $env:APP_VERSION="0.3.0"; docker compose up
 ```
 
-Χωρίς `APP_VERSION` χρησιμοποιείται το tag `latest`. Έλεγχος: http://localhost:8080/actuator/health (`{"status":"UP"}`).
+Χωρίς `APP_VERSION` χρησιμοποιείται το tag `latest`. Η εφαρμογή (UI) ανοίγει στο http://localhost:8080 και ο έλεγχος υγείας είναι το http://localhost:8080/actuator/health (`{"status":"UP"}`).
 
-Η βάση ρυθμίζεται με τις `DB_URL`, `DB_USER`, `DB_PASSWORD`. Οι προεπιλογές είναι μόνο για ανάπτυξη. Αν το image δεν κατεβαίνει με `unauthorized`, το package δεν είναι δημόσιο και χρειάζεται `docker login ghcr.io`. Για τοπικό build του image: `docker build -t ghcr.io/afropistik/escapehub_26:latest .`
+Το Dockerfile χτίζει πρώτα το frontend (Node) και το αντιγράφει στο `classpath:/static/` του Spring Boot. Η έκδοση και το commit που φαίνονται στο footer δίνονται ως build args (`APP_VERSION`, `COMMIT_HASH`): το workflow δημοσίευσης τα βάζει αυτόματα, ενώ για τοπικό build γράφεις `docker build --build-arg APP_VERSION=local --build-arg COMMIT_HASH=<hash> -t ghcr.io/afropistik/escapehub_26:latest .`
 
 ### Tests
 

@@ -6,6 +6,7 @@
 ## [Unreleased]
 
 ### Προστέθηκαν
+- Το Dockerfile χτίζει πρώτα το frontend (Node) και το αντιγράφει στο `classpath:/static/` του Spring Boot. Η έκδοση και το commit που φαίνονται στο footer δίνονται ως build args (`APP_VERSION`, `COMMIT_HASH`): το workflow δημοσίευσης τα βάζει αυτόματα, ενώ για τοπικό build γράφεις `docker build --build-arg APP_VERSION=local --build-arg COMMIT_HASH=<hash> -t ghcr.io/afropistik/escapehub_26:latest .`
 - Frontend: οθόνη αποστολής με γρίφους ανά διαδρομή (κλειδωμένοι αν έχουν προαπαιτούμενο), άνοιγμα στοιχείων με `POST /api/sessions/{id}/inspect`, προεπιλογή του κωδικού γρίφου στη φόρμα απάντησης και φιλικά μηνύματα για `EVIDENCE_LOCKED`, `ALREADY_REVEALED`, `EVIDENCE_NOT_FOUND`. Νέο endpoint `GET /api/sessions/{id}/content` με τους γρίφους των ξεκλείδωτων σταδίων και το περιεχόμενο μόνο των αποκαλυμμένων στοιχείων (E15, #244).
 - Σημειώσεις και συσχετίσεις στο κοινό ημερολόγιο: `POST/GET /api/sessions/{id}/journal/notes` και `/journal/links`, σύνδεση δύο στοιχείων ανεξαρτήτως σειράς (μοναδική και στη βάση, ακόμη και σε ταυτόχρονα αιτήματα), αποστολή του συνδεδεμένου συνόλου ως `CombineEvidence` και νέοι κωδικοί σφάλματος `EVIDENCE_NOT_IN_JOURNAL` και `EVIDENCE_ALREADY_LINKED` (E4-S3).
 - Retry με εκθετική αναμονή και jitter και circuit breaker για τις εξωτερικές πηγές, με αντιστοίχιση σφαλμάτων σε HTTP 503 (προσωρινή μη διαθεσιμότητα) και 502 (μη έγκυρη απάντηση) (E5-S5, #191).

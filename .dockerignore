@@ -4,6 +4,7 @@
 target
 node_modules
 frontend/node_modules
+frontend/dist
 cookies.txt
 login.json
 reg.json
