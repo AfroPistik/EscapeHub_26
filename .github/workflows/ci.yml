@@ -47,6 +47,9 @@ jobs:
             echo "Test database already exists. Skipping creation."
           fi
 
+      - name: Checkstyle
+        run: mvn -B -ntp checkstyle:check
+
       - name: Build, Test, and Run Static Analysis
         run: mvn -B clean verify
 
