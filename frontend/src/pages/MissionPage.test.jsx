@@ -1,351 +1,357 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client'
 import { sessionsApi } from '../api/sessionsApi'
 import { teamsApi } from '../api/teamsApi'
-import AnswerForm from '../components/AnswerForm'
-import EvidencePanel from '../components/EvidencePanel'
-import JournalPanel from '../components/JournalPanel'
-import PuzzlesPanel from '../components/PuzzlesPanel'
-import RoutesPanel from '../components/RoutesPanel'
-import { emptyContent, sanitizeContent } from '../security/lockedContent'
+import MissionPage from './MissionPage'
 
-// Κωδικοί 403 που σημαίνουν «αυτό είναι ακόμα κλειδωμένο»: η οθόνη συγχρονίζεται με τον server.
-const LOCKED_CODES = ['EVIDENCE_LOCKED', 'STAGE_LOCKED', 'PREREQUISITE_NOT_SOLVED']
-// Στο ημερολόγιο, το EVIDENCE_NOT_REVEALED σημαίνει ότι η οθόνη έδειχνε στοιχείο που ο server δεν θεωρεί αποκαλυμμένο.
-const JOURNAL_SYNC_CODES = [...LOCKED_CODES, 'EVIDENCE_NOT_REVEALED']
+vi.mock('../api/sessionsApi', () => ({
+  sessionsApi: {
+    getSession: vi.fn(),
+    getRoutes: vi.fn(),
+    getJournal: vi.fn(),
+    addJournalEntry: vi.fn(),
+    combineJournalEntries: vi.fn(),
+    submitAnswer: vi.fn(),
+    getContent: vi.fn(),
+    inspectItem: vi.fn(),
+  },
+}))
+vi.mock('../api/teamsApi', () => ({ teamsApi: { getMembers: vi.fn() } }))
 
-// Το key κάνει κάθε αποστολή ξεχωριστό στιγμιότυπο: όταν αλλάζει το id δεν μένει
-// κανένα state (ούτε περιεχόμενο) της προηγούμενης οθόνης.
-export default function MissionPage() {
-  const { id } = useParams()
-  return <MissionScreen key={id} id={id} />
+const SESSION = {
+  id: 7,
+  teamId: 3,
+  missionId: 'villa-diodati',
+  status: 'ACTIVE',
+  progressPercent: 40,
+  revealedEvidenceIds: ['book', 'person'],
+  unlockedStageIds: ['stage-book'],
+  solvedPuzzleIds: ['book-prometheus'],
+}
+const ROUTES = [
+  { stageId: 'stage-book', title: 'Διαδρομή Βιβλίου', unlocked: true, completed: true, solvedPuzzles: 1, totalPuzzles: 1 },
+  { stageId: 'stage-portrait', title: 'Διαδρομή Πορτρέτου', unlocked: true, completed: false, solvedPuzzles: 0, totalPuzzles: 2 },
+]
+const JOURNAL = [
+  { id: 1, sessionId: 7, evidenceId: 'book', addedByUserId: 10, createdAt: '2026-01-01T10:00:00Z' },
+  { id: 2, sessionId: 7, evidenceId: 'person', addedByUserId: 11, createdAt: '2026-01-01T11:00:00Z' },
+]
+const CONTENT = {
+  stages: [],
+  evidences: [
+    { evidenceId: 'book', title: 'Βιβλίο', content: 'Περιεχόμενο βιβλίου.' },
+    { evidenceId: 'person', title: 'Πρόσωπο', content: 'Περιεχόμενο προσώπου.' },
+  ],
 }
 
-function MissionScreen({ id }) {
-  // alive: η σελίδα είναι ακόμα στην οθόνη. locked: έγινε 403 NOT_A_MEMBER και η οθόνη άδειασε.
-  // Μια απάντηση που έρχεται αργά, σε οποιαδήποτε από τις δύο περιπτώσεις, αγνοείται.
-  // Το locked δεν μηδενίζεται μέσα στο ίδιο στιγμιότυπο: μετά από NOT_A_MEMBER χρειάζεται
-  // νέα φόρτωση σελίδας ή άλλο id αποστολής (νέο στιγμιότυπο λόγω του key).
-  const alive = useRef(true)
-  const locked = useRef(false)
-  useEffect(() => {
-    alive.current = true
-    return () => { alive.current = false }
-  }, [])
-  const live = useCallback(() => alive.current && !locked.current, [])
+const renderPage = () => render(
+    <MemoryRouter initialEntries={['/sessions/7']}>
+      <Routes><Route path="/sessions/:id" element={<MissionPage />} /></Routes>
+    </MemoryRouter>,
+)
 
-  const [session, setSession] = useState(null)
-  // Η τελευταία session από τον server. Το loadContent τη χρειάζεται για να ελέγξει τι έχει αποκαλυφθεί.
-  const sessionRef = useRef(null)
-  const [routes, setRoutes] = useState([])
-  const [routesError, setRoutesError] = useState('')
-  const [content, setContent] = useState(emptyContent)
-  const [contentError, setContentError] = useState('')
-  const [openEvidenceIds, setOpenEvidenceIds] = useState(() => new Set())
-  const [inspectingId, setInspectingId] = useState(null)
-  const [selectedPuzzleId, setSelectedPuzzleId] = useState('')
-  const [entries, setEntries] = useState([])
-  const [usernames, setUsernames] = useState({})
-  const [loading, setLoading] = useState(true)
-  const [pageError, setPageError] = useState('') // 403/404 κ.λπ.: δεν δείχνουμε την οθόνη
-  const [journalLoading, setJournalLoading] = useState(false)
-  const [journalError, setJournalError] = useState('')
-  const [actionError, setActionError] = useState('')
-  const [addingId, setAddingId] = useState(null)
-  const [combining, setCombining] = useState(false)
+describe('MissionPage', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    sessionsApi.getSession.mockResolvedValue(SESSION)
+    sessionsApi.getRoutes.mockResolvedValue(ROUTES)
+    sessionsApi.getJournal.mockResolvedValue(JOURNAL)
+    sessionsApi.getContent.mockResolvedValue(CONTENT)
+    teamsApi.getMembers.mockResolvedValue([
+      { userId: 10, username: 'maria' },
+      { userId: 11, username: 'nikos' },
+    ])
+  })
 
-  // 403 NOT_A_MEMBER: αδειάζουμε ΟΛΟ το state και δείχνουμε μόνο το μήνυμα πρόσβασης.
-  const lockScreen = useCallback(message => {
-    locked.current = true
-    sessionRef.current = null
-    setSession(null)
-    setRoutes([])
-    setRoutesError('')
-    setContent(emptyContent())
-    setContentError('')
-    setOpenEvidenceIds(new Set())
-    setSelectedPuzzleId('')
-    setEntries([])
-    setUsernames({})
-    setJournalError('')
-    setActionError('')
-    setPageError(message)
-    setLoading(false) // να μη μείνει «Φόρτωση» αν άλλα αιτήματα είναι ακόμα σε εξέλιξη
-  }, [])
+  it('εμφανίζει διαδρομές, στοιχεία, γρίφους και πρόοδο', async () => {
+    renderPage()
+    expect(await screen.findByText(/Διαδρομή Βιβλίου — 1\/1/)).toBeInTheDocument()
+    expect(screen.getByText(/Διαδρομή Πορτρέτου — 0\/2/)).toBeInTheDocument()
+    expect(screen.getByText('40%')).toBeInTheDocument()
+    expect(screen.getByText(/book-prometheus/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Υποβολή' })).toBeInTheDocument()
+  })
 
-  // true όταν το σφάλμα ήταν NOT_A_MEMBER (και χειρίστηκε ήδη): ο καλών δεν κάνει τίποτα άλλο.
-  const denyIfNotMember = useCallback(err => {
-    if (err?.code !== 'NOT_A_MEMBER') return false
-    if (alive.current) lockScreen(err.message)
-    return true
-  }, [lockScreen])
+  it('το ημερολόγιο δείχνει τις καταχωρήσεις με τη σειρά του API και ποιος τις πρόσθεσε', async () => {
+    renderPage()
+    const journal = (await screen.findByRole('heading', { name: /Ημερολόγιο \(2\)/ })).closest('section')
+    const items = within(journal).getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('Βιβλίο')
+    expect(items[0]).toHaveTextContent('maria')
+    expect(items[1]).toHaveTextContent('Πρόσωπο')
+    expect(items[1]).toHaveTextContent('nikos')
+  })
 
-  const loadSession = useCallback(async () => {
-    const s = await sessionsApi.getSession(id)
-    if (!live()) return null
-    sessionRef.current = s
-    setSession(s)
-    return s
-  }, [id, live])
+  it('κενό ημερολόγιο δείχνει μήνυμα', async () => {
+    sessionsApi.getJournal.mockResolvedValue([])
+    renderPage()
+    expect(await screen.findByText(/Το ημερολόγιο είναι κενό/)).toBeInTheDocument()
+  })
 
-  // Οι διαδρομές είναι δευτερεύουσες: αν αποτύχουν, δείχνουμε μήνυμα μόνο στο πάνελ τους.
-  const loadRoutes = useCallback(async () => {
-    try {
-      const data = await sessionsApi.getRoutes(id)
-      if (!live()) return
-      setRoutes(data)
-      setRoutesError('')
-    } catch (err) {
-      if (denyIfNotMember(err)) return
-      if (live()) setRoutesError(err.message)
-    }
-  }, [id, live, denyIfNotMember])
+  it('μη μέλος (403) βλέπει φιλικό μήνυμα και όχι την οθόνη', async () => {
+    sessionsApi.getSession.mockRejectedValue(
+        new ApiError(403, { code: 'NOT_A_MEMBER', message: 'User is not a member of this team' }))
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Δεν είσαι μέλος της ομάδας αυτής της αποστολής.')
+    expect(screen.queryByText(/Ημερολόγιο/)).not.toBeInTheDocument()
+  })
 
-  // Γρίφοι ανά διαδρομή και περιεχόμενο των αποκαλυμμένων στοιχείων.
-  // Το s είναι η ΤΕΛΕΥΤΑΙΑ session από τον server: ό,τι δεν έχει αποκαλυφθεί σε αυτήν δεν μπαίνει στο state.
-  // Αν δεν δοθεί, χρησιμοποιείται η τελευταία γνωστή. Για φρέσκο αποτέλεσμα μετά από ενέργεια
-  // να καλείται το refresh() και όχι το loadContent() παράλληλα με το loadSession().
-  const loadContent = useCallback(async (s = sessionRef.current) => {
-    try {
-      const data = await sessionsApi.getContent(id)
-      if (!live()) return
-      const safe = sanitizeContent(data, s)
-      setContent(safe)
-      // Ανοιχτό στοιχείο που δεν υπάρχει πια στο περιεχόμενο κλείνει (όχι ασυνεπής οθόνη).
-      const ids = new Set(safe.evidences.map(e => e.evidenceId))
-      setOpenEvidenceIds(prev => new Set([...prev].filter(x => ids.has(x))))
-      setContentError('')
-    } catch (err) {
-      if (denyIfNotMember(err)) return
-      if (live()) setContentError(err.message)
-    }
-  }, [id, live, denyIfNotMember])
+  it('σφάλμα του journal endpoint δεν χαλάει τα υπόλοιπα πάνελ', async () => {
+    sessionsApi.getJournal.mockRejectedValue(new ApiError(500, { message: 'NullPointerException' }))
+    renderPage()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Προέκυψε πρόβλημα στον διακομιστή')
+    expect(alert).not.toHaveTextContent('NullPointerException')
+    expect(screen.getByText(/Διαδρομή Βιβλίου/)).toBeInTheDocument()
+  })
 
-  const loadJournal = useCallback(async () => {
-    setJournalLoading(true)
-    try {
-      const data = await sessionsApi.getJournal(id)
-      if (!live()) return
-      setEntries(data)
-      setJournalError('')
-    } catch (err) {
-      if (denyIfNotMember(err)) return
-      if (live()) setJournalError(err.message)
-    } finally {
-      if (live()) setJournalLoading(false)
-    }
-  }, [id, live, denyIfNotMember])
+  it('η προσθήκη στοιχείου καλεί το API και ανανεώνει το ημερολόγιο', async () => {
+    sessionsApi.getJournal.mockResolvedValueOnce([])
+    sessionsApi.addJournalEntry.mockResolvedValue(JOURNAL[0])
+    renderPage()
+    const user = userEvent.setup()
+    const addButtons = await screen.findAllByRole('button', { name: 'Προσθήκη στο ημερολόγιο' })
+    sessionsApi.getJournal.mockResolvedValue(JOURNAL)
+    sessionsApi.getContent.mockResolvedValue(CONTENT)
+    await user.click(addButtons[0])
+    expect(sessionsApi.addJournalEntry).toHaveBeenCalledWith('7', 'book')
+    expect(await screen.findByRole('heading', { name: /Ημερολόγιο \(2\)/ })).toBeInTheDocument()
+  })
 
-  // Πρώτα η session, μετά οι διαδρομές και το περιεχόμενο (που ελέγχεται με τη φρέσκια session).
-  const refresh = useCallback(async () => {
-    const s = await loadSession()
-    if (!s) return
-    await Promise.all([loadRoutes(), loadContent(s)])
-  }, [loadSession, loadRoutes, loadContent])
+  it('διπλή προσθήκη (409) δείχνει φιλικό μήνυμα', async () => {
+    sessionsApi.getJournal.mockResolvedValueOnce([])
+    sessionsApi.addJournalEntry.mockRejectedValue(
+        new ApiError(409, { code: 'EVIDENCE_ALREADY_IN_JOURNAL', message: "Το στοιχείο 'book' υπάρχει ήδη στο ημερολόγιο" }))
+    renderPage()
+    const user = userEvent.setup()
+    await user.click((await screen.findAllByRole('button', { name: 'Προσθήκη στο ημερολόγιο' }))[0])
+    expect(await screen.findByText('Το στοιχείο υπάρχει ήδη στο ημερολόγιο.')).toBeInTheDocument()
+  })
 
-  // Συγχρονισμός μετά από κλείδωμα: το NOT_A_MEMBER αδειάζει την οθόνη, κάθε άλλο σφάλμα δείχνεται.
-  const resync = useCallback(async () => {
-    try {
-      await refresh()
-    } catch (err) {
-      if (!denyIfNotMember(err)) setActionError(`Η οθόνη δεν ανανεώθηκε. ${err.message}`)
-    }
-  }, [refresh, denyIfNotMember])
+  it('η σωστή απάντηση στέλνεται και η πρόοδος ανανεώνεται', async () => {
+    sessionsApi.submitAnswer.mockResolvedValue({})
+    renderPage()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Κωδικός γρίφου'), 'portrait-identify')
+    await user.type(screen.getByLabelText('Απάντηση'), 'Mary Shelley')
+    sessionsApi.getSession.mockResolvedValue({ ...SESSION, progressPercent: 60 })
+    await user.click(screen.getByRole('button', { name: 'Υποβολή' }))
+    expect(sessionsApi.submitAnswer).toHaveBeenCalledWith('7', 'portrait-identify', 'Mary Shelley')
+    expect(await screen.findByText('60%')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Σωστή απάντηση!')
+  })
 
-  useEffect(() => {
-    let active = true
-    setLoading(true)
-    setPageError('')
-    ;(async () => {
-      try {
-        const s = await loadSession()
-        if (!active || !s) return
-        // τα ονόματα των μελών είναι δευτερεύοντα: αν αποτύχουν, δείχνουμε «άγνωστο μέλος»
-        teamsApi.getMembers(s.teamId)
-          .then(members => active && live() && setUsernames(Object.fromEntries(members.map(m => [m.userId, m.username]))))
-          .catch(() => {})
-        await Promise.all([loadRoutes(), loadContent(s), loadJournal()])
-      } catch (err) {
-        if (!active) return
-        if (denyIfNotMember(err)) return
-        if (live()) setPageError(err.message)
-      } finally {
-        if (active && alive.current) setLoading(false)
-      }
-    })()
-    return () => { active = false }
-  }, [loadSession, loadRoutes, loadContent, loadJournal, denyIfNotMember, live])
+  it('λάθος απάντηση (422) δείχνει φιλικό μήνυμα', async () => {
+    sessionsApi.submitAnswer.mockRejectedValue(
+        new ApiError(422, { code: 'INCORRECT_ANSWER', message: 'Incorrect answer' }))
+    renderPage()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Κωδικός γρίφου'), 'x')
+    await user.type(screen.getByLabelText('Απάντηση'), 'y')
+    await user.click(screen.getByRole('button', { name: 'Υποβολή' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Λάθος απάντηση. Δοκίμασε ξανά.'))
+  })
 
-  const completed = session?.status === 'COMPLETED'
+  it('γρίφος με προαπαιτούμενο που δεν έχει λυθεί δείχνει το αντίστοιχο μήνυμα', async () => {
+    sessionsApi.submitAnswer.mockRejectedValue(
+        new ApiError(400, { code: 'PREREQUISITE_NOT_SOLVED', message: 'Prerequisite not solved' }))
+    renderPage()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Κωδικός γρίφου'), 'portrait-spouse')
+    await user.type(screen.getByLabelText('Απάντηση'), 'Percy')
+    await user.click(screen.getByRole('button', { name: 'Υποβολή' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Πρώτα πρέπει να λυθεί ένας προηγούμενος γρίφος.'))
+  })
 
-  const addToJournal = async evidenceId => {
-    setActionError('')
-    setAddingId(evidenceId)
-    try {
-      await sessionsApi.addJournalEntry(id, evidenceId)
-      await loadJournal()
-    } catch (err) {
-      if (denyIfNotMember(err)) return
-      setActionError(err.message)
-      if (err.code === 'EVIDENCE_ALREADY_IN_JOURNAL') await loadJournal() // κάποιος άλλος πρόλαβε
-      if (JOURNAL_SYNC_CODES.includes(err.code)) await resync()
-    } finally {
-      if (live()) setAddingId(null)
-    }
-  }
+  it('κενά πεδία δεν στέλνονται', async () => {
+    renderPage()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Υποβολή' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Συμπλήρωσε')
+    expect(sessionsApi.submitAnswer).not.toHaveBeenCalled()
+  })
 
-  const combineJournalEntries = async evidenceIds => {
-    setActionError('')
-    setCombining(true)
-    try {
-      const prevUnlocked = new Set(session?.unlockedStageIds ?? [])
-      let updatedSession
-      try {
-        updatedSession = await sessionsApi.combineJournalEntries(id, { evidenceIds })
-      } catch (err) {
-        if (!denyIfNotMember(err) && JOURNAL_SYNC_CODES.includes(err.code)) await resync()
-        throw err
-      }
-      const nextUnlocked = updatedSession?.unlockedStageIds ?? []
-      const newlyUnlocked = nextUnlocked.filter(stageId => !prevUnlocked.has(stageId))
-
-      try {
-        await Promise.all([loadJournal(), refresh()])
-      } catch (err) {
-        if (!denyIfNotMember(err)) {
-          setActionError(`Ο συνδυασμός καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
-        }
-      }
-
-      if (newlyUnlocked.length > 0) {
-        return `Επιτυχής σύνδεση! Ξεκλείδωσε: ${newlyUnlocked.join(', ')}.`
-      }
-      return 'Ο συνδυασμός ολοκληρώθηκε.'
-    } finally {
-      if (live()) setCombining(false)
-    }
-  }
-
-  const submitAnswer = async (puzzleId, answer) => {
-    try {
-      await sessionsApi.submitAnswer(id, puzzleId, answer)
-    } catch (err) {
-      // Το σφάλμα το δείχνει η φόρμα. Αν όμως ήταν κλείδωμα, φέρνουμε την οθόνη στην κατάσταση του server.
-      if (!denyIfNotMember(err) && LOCKED_CODES.includes(err.code)) await resync()
-      throw err
-    }
-    // Από εδώ και κάτω η απάντηση έχει γίνει δεκτή. Αν αποτύχει μόνο η ανανέωση,
-    // δεν είναι σφάλμα της φόρμας (αλλιώς μια νέα υποβολή θα έδινε PUZZLE_ALREADY_SOLVED).
-    setActionError('')
-    try {
-      await refresh()
-    } catch (err) {
-      if (!denyIfNotMember(err)) {
-        setActionError(`Η απάντηση καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
-      }
-    }
-  }
-
-  const closeEvidence = evidenceId => {
-    setOpenEvidenceIds(prev => {
-      const next = new Set(prev)
-      next.delete(evidenceId)
-      return next
+  it('το combine στέλνει { evidenceIds }, ανανεώνει τα πάνελ και δείχνει μήνυμα από unlockedStageIds', async () => {
+    sessionsApi.combineJournalEntries.mockResolvedValue({
+      ...SESSION,
+      unlockedStageIds: ['stage-book', 'stage-final'],
     })
-  }
 
-  // Άνοιγμα στοιχείου: καλεί το POST /inspect. Το 409 ALREADY_REVEALED σημαίνει ότι το στοιχείο
-  // είναι ήδη αποκαλυμμένο, άρα απλώς το ανοίγουμε. Σε 403 EVIDENCE_LOCKED (ή STAGE_LOCKED) το στοιχείο
-  // ΔΕΝ ανοίγει, δείχνουμε μήνυμα και η οθόνη ξαναφορτώνεται από τον server. Σε NOT_A_MEMBER
-  // αδειάζει όλη η οθόνη. Σε ολοκληρωμένη αποστολή δεν καλούμε το API (η μηχανή το απορρίπτει).
-  const openEvidence = async evidenceId => {
-    setActionError('')
-    setInspectingId(evidenceId)
-    try {
-      if (!completed) {
-        try {
-          await sessionsApi.inspectItem(id, evidenceId)
-        } catch (err) {
-          if (err.code !== 'ALREADY_REVEALED') throw err
-        }
-      }
-      setOpenEvidenceIds(prev => new Set(prev).add(evidenceId))
-      if (!completed) {
-        try {
-          await refresh()
-        } catch (err) {
-          if (!denyIfNotMember(err)) {
-            setActionError(`Το στοιχείο άνοιξε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
-          }
-        }
-      }
-    } catch (err) {
-      if (denyIfNotMember(err)) return
-      setActionError(err.message)
-      if (LOCKED_CODES.includes(err.code)) {
-        closeEvidence(evidenceId)
-        await resync()
-      }
-    } finally {
-      if (live()) setInspectingId(null)
-    }
-  }
+    renderPage()
+    const user = userEvent.setup()
 
-  if (loading) return <p>Φόρτωση αποστολής...</p>
-  if (pageError || !session) {
-    return (
-      <main>
-        <p role="alert">{pageError}</p>
-        <Link to="/teams">Πίσω στις ομάδες μου</Link>
-      </main>
+    await user.selectOptions(await screen.findByLabelText('Πρώτο στοιχείο'), 'book')
+    await user.selectOptions(screen.getByLabelText('Δεύτερο στοιχείο'), 'person')
+    await user.click(screen.getByRole('button', { name: 'Σύνδεση' }))
+
+    expect(sessionsApi.combineJournalEntries).toHaveBeenCalledWith('7', { evidenceIds: ['book', 'person'] })
+    expect(await screen.findByRole('status')).toHaveTextContent('Επιτυχής σύνδεση! Ξεκλείδωσε: stage-final.')
+  })
+
+  it('σε επιτυχές combine με αποτυχία ανανέωσης εμφανίζει προειδοποίηση χωρίς σφάλμα στη φόρμα', async () => {
+    sessionsApi.combineJournalEntries.mockResolvedValue(SESSION)
+    sessionsApi.getSession
+        .mockResolvedValueOnce(SESSION)
+        .mockRejectedValueOnce(new ApiError(500, { message: 'boom' }))
+
+    renderPage()
+    const user = userEvent.setup()
+
+    await user.selectOptions(await screen.findByLabelText('Πρώτο στοιχείο'), 'book')
+    await user.selectOptions(screen.getByLabelText('Δεύτερο στοιχείο'), 'person')
+    await user.click(screen.getByRole('button', { name: 'Σύνδεση' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Ο συνδυασμός ολοκληρώθηκε.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ο συνδυασμός καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε.')
+  })
+
+  it('σε INVALID_COMBINATION (422) εμφανίζει το ελληνικό μήνυμα από το errors.js', async () => {
+    sessionsApi.combineJournalEntries.mockRejectedValue(
+        new ApiError(422, { code: 'INVALID_COMBINATION', message: 'Selected evidence cannot be combined' }),
     )
-  }
 
-  const inJournalIds = new Set(entries.map(e => e.evidenceId))
-  const evidenceTitles = Object.fromEntries(
-    content.evidences.map(ev => [ev.evidenceId, ev.title]),
-  )
+    renderPage()
+    const user = userEvent.setup()
 
-  return (
-    <main>
-      <Link to={`/teams/${session.teamId}`}>← Πίσω στην ομάδα</Link>
-      <h1>Αποστολή: {session.missionId}</h1>
-      {completed && <p role="status">Η αποστολή ολοκληρώθηκε.</p>}
-      {actionError && <p role="alert">{actionError}</p>}
+    await user.selectOptions(await screen.findByLabelText('Πρώτο στοιχείο'), 'book')
+    await user.selectOptions(screen.getByLabelText('Δεύτερο στοιχείο'), 'person')
+    await user.click(screen.getByRole('button', { name: 'Σύνδεση' }))
 
-      <RoutesPanel
-        routes={routes}
-        routesError={routesError}
-        session={session}
-        inJournalIds={inJournalIds}
-        onAddToJournal={addToJournal}
-        addingId={addingId}
-        readOnly={completed}
-      />
-      <PuzzlesPanel
-        stages={content.stages}
-        error={contentError}
-        onSelectPuzzle={setSelectedPuzzleId}
-        readOnly={completed}
-      />
-      <EvidencePanel
-        evidences={content.evidences}
-        openIds={openEvidenceIds}
-        inspectingId={inspectingId}
-        onOpen={openEvidence}
-        onClose={closeEvidence}
-      />
-      <AnswerForm onSubmit={submitAnswer} disabled={completed} selectedPuzzleId={selectedPuzzleId} />
-      <JournalPanel
-        entries={entries}
-        usernames={usernames}
-        evidenceTitles={evidenceTitles}
-        loading={journalLoading}
-        error={journalError}
-        onRefresh={loadJournal}
-        onCombine={completed ? undefined : combineJournalEntries}
-        combining={combining}
-      />
-    </main>
-  )
-}
+    expect(await screen.findByRole('alert')).toHaveTextContent('Αυτός ο συνδυασμός στοιχείων δεν είναι έγκυρος.')
+  })
+
+  it('σε ολοκληρωμένη αποστολή δεν εμφανίζεται η φόρμα σύνδεσης', async () => {
+    sessionsApi.getSession.mockResolvedValue({ ...SESSION, status: 'COMPLETED' })
+    renderPage()
+
+    await screen.findByText('Η αποστολή ολοκληρώθηκε.')
+    expect(screen.queryByRole('heading', { name: 'Σύνδεση στοιχείων' })).not.toBeInTheDocument()
+  })
+})
+
+describe('MissionPage: διορθώσεις review', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    sessionsApi.getSession.mockResolvedValue(SESSION)
+    sessionsApi.getRoutes.mockResolvedValue(ROUTES)
+    sessionsApi.getJournal.mockResolvedValue(JOURNAL)
+    sessionsApi.getContent.mockResolvedValue(CONTENT)
+    teamsApi.getMembers.mockResolvedValue([
+      { userId: 10, username: 'maria' },
+      { userId: 11, username: 'nikos' },
+    ])
+  })
+
+  it('το 404 της session δείχνει ελληνικό μήνυμα και όχι το αγγλικό του backend', async () => {
+    sessionsApi.getSession.mockRejectedValue(
+        new ApiError(404, { code: 'NOT_FOUND', message: 'Session not found' }))
+    renderPage()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Δεν βρέθηκε αυτό που ζήτησες.')
+    expect(alert).not.toHaveTextContent('Session not found')
+  })
+
+  it('αν αποτύχει μόνο η ανανέωση μετά από σωστή απάντηση, η φόρμα δείχνει επιτυχία', async () => {
+    sessionsApi.submitAnswer.mockResolvedValue({})
+    renderPage()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Κωδικός γρίφου'), 'portrait-identify')
+    await user.type(screen.getByLabelText('Απάντηση'), 'Mary Shelley')
+    sessionsApi.getSession.mockRejectedValue(new ApiError(500, { message: 'boom' }))
+    await user.click(screen.getByRole('button', { name: 'Υποβολή' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Σωστή απάντηση!')
+    expect(screen.getByRole('alert')).toHaveTextContent('Η απάντηση καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε.')
+  })
+
+  it('το ημερολόγιο δείχνει τις καταχωρήσεις όπως τις επέστρεψε το API, χωρίς δεύτερη ταξινόμηση', async () => {
+    sessionsApi.getJournal.mockResolvedValue([
+      { id: 5, sessionId: 7, evidenceId: 'person', addedByUserId: 11, createdAt: '2026-01-01T12:00:00Z' },
+      { id: 2, sessionId: 7, evidenceId: 'book', addedByUserId: 10, createdAt: '2026-01-01T09:00:00Z' },
+      { id: 9, sessionId: 7, evidenceId: 'ev-portrait', addedByUserId: 10, createdAt: '2026-01-01T10:00:00Z' },
+    ])
+    renderPage()
+    const journal = (await screen.findByRole('heading', { name: /Ημερολόγιο \(3\)/ })).closest('section')
+    const items = within(journal).getAllByRole('listitem')
+    expect(items.map(li => li.querySelector('strong').textContent)).toEqual(['Πρόσωπο', 'Βιβλίο', 'ev-portrait'])
+  })
+
+  it('στοιχείο που είναι ήδη στο ημερολόγιο έχει απενεργοποιημένο κουμπί «Στο ημερολόγιο»', async () => {
+    renderPage()
+    const buttons = await screen.findAllByRole('button', { name: 'Στο ημερολόγιο' })
+    expect(buttons).toHaveLength(2)
+    buttons.forEach(b => expect(b).toBeDisabled())
+    expect(screen.queryByRole('button', { name: 'Προσθήκη στο ημερολόγιο' })).not.toBeInTheDocument()
+  })
+
+  it('κλειδωμένη διαδρομή εμφανίζεται ως κλειδωμένη', async () => {
+    sessionsApi.getRoutes.mockResolvedValue([
+      { stageId: 'stage-final', title: 'Τελική Διαδρομή', unlocked: false, completed: false, solvedPuzzles: 0, totalPuzzles: 1 },
+    ])
+    renderPage()
+    expect(await screen.findByText(/Τελική Διαδρομή — 0\/1 γρίφοι \(κλειδωμένη\)/)).toBeInTheDocument()
+  })
+
+  it('ολοκληρωμένη αποστολή: φόρμα και κουμπιά προσθήκης είναι απενεργοποιημένα', async () => {
+    sessionsApi.getSession.mockResolvedValue({ ...SESSION, status: 'COMPLETED', progressPercent: 100 })
+    sessionsApi.getJournal.mockResolvedValue([])
+    renderPage()
+    expect(await screen.findByRole('status')).toHaveTextContent('Η αποστολή ολοκληρώθηκε.')
+    expect(screen.getByLabelText('Κωδικός γρίφου')).toBeDisabled()
+    expect(screen.getByLabelText('Απάντηση')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Υποβολή' })).toBeDisabled()
+    screen.getAllByRole('button', { name: 'Προσθήκη στο ημερολόγιο' }).forEach(b => expect(b).toBeDisabled())
+  })
+
+  it('άγνωστη κατάσταση δεν εμφανίζει «ολοκληρώθηκε»', async () => {
+    sessionsApi.getSession.mockResolvedValue({ ...SESSION, status: 'SOMETHING_NEW' })
+    renderPage()
+    await screen.findByRole('heading', { name: /Αποστολή:/ })
+    expect(screen.queryByText('Η αποστολή ολοκληρώθηκε.')).not.toBeInTheDocument()
+  })
+
+  it('EVIDENCE_NOT_REVEALED (422) στην προσθήκη δείχνει φιλικό μήνυμα', async () => {
+    sessionsApi.getJournal.mockResolvedValueOnce([])
+    sessionsApi.addJournalEntry.mockRejectedValue(
+        new ApiError(422, { code: 'EVIDENCE_NOT_REVEALED', message: "Το στοιχείο 'book' δεν έχει αποκαλυφθεί" }))
+    renderPage()
+    const user = userEvent.setup()
+    await user.click((await screen.findAllByRole('button', { name: 'Προσθήκη στο ημερολόγιο' }))[0])
+    expect(await screen.findByText('Αυτό το στοιχείο δεν έχει αποκαλυφθεί ακόμα.')).toBeInTheDocument()
+  })
+
+  it('αν αποτύχουν οι διαδρομές, μένουν τα υπόλοιπα πάνελ', async () => {
+    sessionsApi.getRoutes.mockRejectedValue(new ApiError(500, { message: 'boom' }))
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Προέκυψε πρόβλημα στον διακομιστή')
+    expect(screen.getByRole('heading', { name: /Ημερολόγιο \(2\)/ })).toBeInTheDocument()
+    expect(screen.getByText('40%')).toBeInTheDocument()
+  })
+
+  it('παλιά απάντηση για άλλη session δεν γράφει στην οθόνη μετά την αλλαγή id', async () => {
+    let resolveOld
+    sessionsApi.getSession.mockImplementation(id =>
+        id === '7'
+            ? new Promise(resolve => { resolveOld = () => resolve({ ...SESSION, missionId: 'old-mission' }) })
+            : Promise.resolve({ ...SESSION, id: 8, missionId: 'new-mission' }))
+    render(
+        <MemoryRouter initialEntries={['/sessions/7']}>
+          <Routes>
+            <Route
+                path="/sessions/:id"
+                element={<><Link to="/sessions/8">άλλη</Link><MissionPage /></>}
+            />
+          </Routes>
+        </MemoryRouter>,
+    )
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('link', { name: 'άλλη' }))
+    expect(await screen.findByRole('heading', { name: 'Αποστολή: new-mission' })).toBeInTheDocument()
+    resolveOld()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(screen.getByRole('heading', { name: 'Αποστολή: new-mission' })).toBeInTheDocument()
+    expect(screen.queryByText(/old-mission/)).not.toBeInTheDocument()
+  })
+})
