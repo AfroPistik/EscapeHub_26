@@ -32,17 +32,10 @@ class OpenApiSyncIntegrationTest extends IntegrationTestBase {
     private static final Set<String> HTTP_METHODS = Set.of("get", "post", "put", "patch", "delete");
 
     /**
-     * Endpoints του Squad 2 που υπάρχουν στον κώδικα αλλά δεν έχουν μπει ακόμα στο openapi.yaml (#228).
-     * Όταν τεκμηριωθεί ένα, σβήνεται από εδώ· αλλιώς το test αποτυγχάνει.
+     * Endpoints που υπάρχουν στον κώδικα αλλά, προσωρινά, όχι στο openapi.yaml (π.χ. "GET /sessions/{}/routes").
+     * Άδεια μετά το #228. Αν μπει κάτι εδώ, σβήνεται μόλις τεκμηριωθεί· αλλιώς το test αποτυγχάνει.
      */
-
-    private static final Set<String> KNOWN_UNDOCUMENTED = Set.of(
-            "GET /sessions/{}/routes",
-            "GET /sessions/{}/final-stage",
-            "GET /sessions/{}/final-archive",
-            "GET /sessions/{}/lookup",
-            "GET /sessions/{}/journal",
-            "POST /sessions/{}/journal");
+    private static final Set<String> KNOWN_UNDOCUMENTED = Set.of();
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
