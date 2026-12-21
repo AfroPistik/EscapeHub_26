@@ -3,7 +3,9 @@ info:
   title: EscapeHub API
   version: 1.0.0
   description: >-
-    OpenAPI specification for EscapeHub Authentication and Teams management.
+    OpenAPI specification of the EscapeHub API: authentication, teams, mission catalog, mission sessions
+    and player actions, shared journal and external-source lookup.
+    A non-numeric {id} or {teamId} returns 400 VALIDATION_ERROR.
     Known limitation: for teams and sessions, an id that does not exist returns 404, while an existing id
     that the user may not access returns 403, so a logged-in user can tell which ids exist.
     Accepted for the MVP; no data of the resource is returned in either case.
@@ -19,19 +21,19 @@ components:
       in: cookie
       name: JSESSIONID
 
-      responses:
-        ServiceUnavailable:
-          description: An external source is temporarily unavailable (EXTERNAL_SERVICE_UNAVAILABLE)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        BadGateway:
-          description: An external source returned an error or an invalid response (EXTERNAL_BAD_GATEWAY)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+  responses:
+    ServiceUnavailable:
+      description: An external source is unavailable (EXTERNAL_SERVICE_UNAVAILABLE) or the rate limit was reached (RATE_LIMIT_EXCEEDED)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    BadGateway:
+      description: An external source returned an error or an invalid response (EXTERNAL_BAD_GATEWAY)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
 
   schemas:
     UserResponse:
@@ -75,7 +77,7 @@ components:
       properties:
         email:
           type: string
-          format: email
+          description: Only checked for not blank; a value that is not an email gives 401, not 400.
         password:
           type: string
           format: password
@@ -1172,7 +1174,7 @@ paths:
             schema:
               $ref: '#/components/schemas/AddJournalNoteRequest'
       responses:
-        '200':
+        '201':
           description: The saved note
           content:
             application/json:
@@ -1191,7 +1193,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Not a member of the session's team (NOT_A_MEMBER) or the evidence is not revealed yet (EVIDENCE_NOT_REVEALED)
+          description: Not a member of the session's team (NOT_A_MEMBER)
           content:
             application/json:
               schema:
@@ -1204,6 +1206,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: The session is not active (SESSION_NOT_ACTIVE) or the evidence is not in the journal (EVIDENCE_NOT_IN_JOURNAL)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The evidence is not revealed in this session (EVIDENCE_NOT_REVEALED)
           content:
             application/json:
               schema:
@@ -1268,7 +1276,7 @@ paths:
             schema:
               $ref: '#/components/schemas/AddEvidenceLinkRequest'
       responses:
-        '200':
+        '201':
           description: The saved link and the stages it unlocked
           content:
             application/json:
@@ -1287,7 +1295,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Not a member of the session's team (NOT_A_MEMBER) or one of the evidence items is not revealed yet (EVIDENCE_NOT_REVEALED)
+          description: Not a member of the session's team (NOT_A_MEMBER)
           content:
             application/json:
               schema:
@@ -1300,6 +1308,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: The session is not active (SESSION_NOT_ACTIVE), an evidence is not in the journal (EVIDENCE_NOT_IN_JOURNAL) or the pair is already linked (EVIDENCE_ALREADY_LINKED, also for simultaneous requests)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: One of the evidence items is not revealed in this session (EVIDENCE_NOT_REVEALED)
           content:
             application/json:
               schema:
@@ -1672,17 +1686,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '502':
-          description: The external source returned an error or an invalid response (EXTERNAL_BAD_GATEWAY)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/BadGateway'
         '503':
-          description: The external source is unavailable (EXTERNAL_SERVICE_UNAVAILABLE) or the rate limit was reached (RATE_LIMIT_EXCEEDED)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /teams:
     post:
@@ -1932,13 +1938,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Only the team OWNER can remove members
+          description: The caller is not a member of the team (NOT_A_MEMBER) or is not its OWNER (FORBIDDEN)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: Team not found, or the user is not a member of the team (NOT_A_MEMBER)
+          description: Team not found (TEAM_NOT_FOUND), or the user to remove ({userId}) is not a member of the team (NOT_A_MEMBER)
           content:
             application/json:
               schema:
