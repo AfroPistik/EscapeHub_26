@@ -63,7 +63,8 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
             new Endpoint("GET", "/api/sessions/{id}/journal/notes", null),
             new Endpoint("POST", "/api/sessions/{id}/journal/links",
                     "{\"firstEvidenceId\":\"ev-a\",\"secondEvidenceId\":\"ev-b\",\"label\":\"σύνδεση\"}"),
-            new Endpoint("GET", "/api/sessions/{id}/journal/links", null)
+            new Endpoint("GET", "/api/sessions/{id}/journal/links", null),
+            new Endpoint("GET", "/api/sessions/{id}/collaborative/{puzzleId}", null)
     );
 
     static Stream<Endpoint> endpoints() {
@@ -113,7 +114,9 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
     private MockHttpServletRequestBuilder build(Endpoint endpoint, long sessionId, MockHttpSession httpSession) {
         MockHttpServletRequestBuilder builder = request(
                 HttpMethod.valueOf(endpoint.method()),
-                endpoint.path().replace("{id}", String.valueOf(sessionId)));
+                endpoint.path()
+                        .replace("{id}", String.valueOf(sessionId))
+                        .replace("{puzzleId}", "p-collab"));
         if (httpSession != null) {
             builder.session(httpSession);
         }
