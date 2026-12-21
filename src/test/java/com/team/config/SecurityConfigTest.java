@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.not;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import org.springframework.http.HttpStatus;
 
 @SpringJUnitWebConfig(classes = {SecurityConfig.class, SecurityConfigTest.TestConfig.class})
 class SecurityConfigTest {
@@ -60,6 +62,19 @@ class SecurityConfigTest {
     void registerEndpointIsPublic() throws Exception {
         mvc.perform(post("/api/auth/register"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void frontendRoutesAndAssetsAreNotBehindLogin() throws Exception {
+        mvc.perform(get("/login")).andExpect(status().is(not(HttpStatus.UNAUTHORIZED.value())));
+        mvc.perform(get("/sessions/5")).andExpect(status().is(not(HttpStatus.UNAUTHORIZED.value())));
+        mvc.perform(get("/assets/index.js")).andExpect(status().is(not(HttpStatus.UNAUTHORIZED.value())));
+    }
+
+    @Test
+    void anythingElseOutsideTheFrontendStillRequiresLogin() throws Exception {
+        mvc.perform(get("/something-else")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/teams/mine")).andExpect(status().isUnauthorized());
     }
 
     @Configuration
