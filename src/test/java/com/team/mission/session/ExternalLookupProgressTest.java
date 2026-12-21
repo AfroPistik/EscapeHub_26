@@ -81,7 +81,7 @@ class ExternalLookupProgressTest {
                 new ExternalSourceRegistry(List.of(live)));
         PuzzleTypeRegistry puzzleTypes = new PuzzleTypeRegistry(List.of(new ExternalLookupPuzzleType(resolver)));
         service = new MissionProgressService(repository, definitionProvider, new StandardMissionEngine(),
-                completionService, puzzleTypes, null, currentUserService);
+                completionService, puzzleTypes, null, null, currentUserService);
     }
 
     @Test
