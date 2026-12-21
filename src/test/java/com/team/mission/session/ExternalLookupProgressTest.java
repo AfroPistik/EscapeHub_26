@@ -36,21 +36,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
-/** E5-S6: η επικύρωση των external-lookup γρίφων γίνεται από το snapshot, όχι από το puzzle.solution(). */
+/** E5-S6: η απάντηση των external-lookup γρίφων κρίνεται από το snapshot και δεν αλλάζει με τη live απάντηση. */
 class ExternalLookupProgressTest {
 
     private static final long SESSION_ID = 1L;
     private static final String MISSION = "villa-diodati";
     private static final String PUZZLE_ID = "book-prometheus";
+    private static final String SNAPSHOT_ANSWER = "Mary Shelley 1818";
     private static final ExternalQuery BOOK_QUERY =
             new ExternalQuery(ExternalQueryType.BOOK, "The Modern Prometheus");
-
-    // solution = null, όπως περιγράφει το issue· η λύση υπάρχει μόνο στο snapshot.
-    private static final Puzzle PUZZLE = new Puzzle(PUZZLE_ID, "βιβλίο", null, "external-lookup",
-            Set.of(), "{author} {firstPublishYear}");
-    private static final MissionDefinition DEFINITION = new MissionDefinition(
-            MISSION, "Villa Diodati", "test",
-            Set.of(), Set.of(), Set.of(PUZZLE), Set.of(), Set.of(), Set.of());
 
     private final MissionSessionRepository repository = mock(MissionSessionRepository.class);
     private final MissionSessionCompletionService completionService = mock(MissionSessionCompletionService.class);
@@ -65,13 +59,21 @@ class ExternalLookupProgressTest {
 
     private MissionProgressService service;
 
+    /** Η λύση της μηχανής είναι αντίγραφο του snapshot (την γεμίζει ο JsonMissionDefinitionProvider). */
+    private static MissionDefinition definitionWith(String solution) {
+        Puzzle puzzle = new Puzzle(PUZZLE_ID, "βιβλίο", solution, "external-lookup",
+                Set.of(), "{author} {firstPublishYear}");
+        return new MissionDefinition(MISSION, "Villa Diodati", "test",
+                Set.of(), Set.of(), Set.of(puzzle), Set.of(), Set.of(), Set.of());
+    }
+
     @BeforeEach
     void setUp() {
         session.setTeamId(1L);
         session.setMissionId(MISSION);
         session.setStatus(MissionSessionStatus.ACTIVE);
         when(completionService.requireActive(SESSION_ID)).thenReturn(session);
-        when(definitionProvider.findById(MISSION)).thenReturn(Optional.of(DEFINITION));
+        when(definitionProvider.findById(MISSION)).thenReturn(Optional.of(definitionWith(SNAPSHOT_ANSWER)));
         when(currentUserService.getCurrentUserId()).thenReturn(7L);
 
         SnapshotFirstResolver resolver = new SnapshotFirstResolver(
@@ -102,8 +104,23 @@ class ExternalLookupProgressTest {
         live.respondWith(BOOK_QUERY, List.of(new ExternalEntity("live-2", "Frankenstein", "",
                 Map.of("author", List.of("Another One"), "firstPublishYear", List.of("2024")))));
 
-        ApplyResult result = service.applyAction(SESSION_ID, new SubmitAnswer(PUZZLE_ID, "Mary Shelley 1818"));
+        ApplyResult result = service.applyAction(SESSION_ID, new SubmitAnswer(PUZZLE_ID, SNAPSHOT_ANSWER));
 
         assertInstanceOf(Applied.class, result);
+    }
+
+    @Test
+    void theAnswerIsJudgedByTheSnapshotAndNotByTheSolutionField() {
+        // Η λύση του ορισμού διαφέρει από το snapshot: αν κρινόταν από αυτήν, η πρώτη απάντηση θα περνούσε.
+        when(definitionProvider.findById(MISSION)).thenReturn(Optional.of(definitionWith("Something Else")));
+
+        ApplyResult wrong = service.applyAction(SESSION_ID, new SubmitAnswer(PUZZLE_ID, "Something Else"));
+
+        assertEquals(new Rejected(RejectionReason.INCORRECT_ANSWER, "Incorrect answer"), wrong);
+        verify(repository, never()).save(any());
+
+        ApplyResult right = service.applyAction(SESSION_ID, new SubmitAnswer(PUZZLE_ID, SNAPSHOT_ANSWER));
+
+        assertInstanceOf(Applied.class, right);
     }
 }
