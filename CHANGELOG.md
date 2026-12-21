@@ -17,8 +17,11 @@
 - Frontend: μητρώο οθονών (panel registry), Layout με NavBar και Footer (έκδοση και commit) και φιλικά μηνύματα σφαλμάτων API (E15-S1, Μέρος 1).
 - Γρίφος διαδοχικών ενεργειών (τύπος `sequence`): λύνεται μόνο με τη σωστή σειρά ενεργειών (π.χ. A→B→C), με αποθήκευση της προόδου της ακολουθίας στο session, επαναφορά και ενημέρωση του παίκτη σε λάθος σειρά και tests για σωστή, λάθος και μερική σειρά (E6-S3).
 - Η αποστολή Villa Diodati παίζεται πλέον μέσα στην εφαρμογή: ο `JsonMissionDefinitionProvider` φορτώνει τους ορισμούς από τα `missions/*.json` στην εκκίνηση (κανόνες `REVEAL_WHEN` και `REQUIRES_ALL`), οι λύσεις των γρίφων external-lookup βγαίνουν από τα snapshots με `answerTemplate`, και το τελικό στάδιο `final-archive` ξεκλειδώνει όταν βρεθούν τα ευρήματα και των τριών διαδρομών. Χαλασμένο αρχείο ή γρίφος χωρίς λύση σταματούν την εκκίνηση. Αφαιρέθηκε η προσωρινή `EmptyMissionDefinitionProvider` (E7, #237).
+- Γρίφος συνεργασίας δύο χρηστών (τύπος `collaborative`): κάθε μέλος δίνει ένα διαφορετικό κομμάτι της λύσης (`PART_A:1816`) χωρίς να παίζουν την ίδια στιγμή, ο γρίφος λύνεται μόνο αν συνεισφέρουν ≥2 διαφορετικοί χρήστες, κλείδωμα για ταυτόχρονες υποβολές, νέοι κωδικοί σφάλματος `ALREADY_CONTRIBUTED` και `PART_ALREADY_TAKEN` και κατάσταση «περιμένει συνεργάτη» στο `GET /api/sessions/{id}/collaborative/{puzzleId}` (E6-S4).
 - Frontend: οθόνη αποστολής `/sessions/:id` με πάνελ διαδρομών και προόδου, φόρμα απάντησης γρίφου και κοινό ημερολόγιο στοιχείων, με φιλικά μηνύματα σφαλμάτων (E15-S2, #138)
 - Frontend: μπάρα προόδου αποστολής στην οθόνη αποστολής, με `role="progressbar"`, ουδέτερη κατάσταση όταν το `progressPercent` είναι `null` και ένδειξη ολοκλήρωσης στο 100% (E15, E2-S4, #246).
+- Plugin Checkstyle στο `pom.xml` (έλεγχος μόνο του κώδικα Java στο `src/main`, με το `checkstyle.xml`) και βήμα Checkstyle στο CI. Τα resources (π.χ. `final-archives/*.properties` με μεγάλες γραμμές κειμένου) και τα tests εξαιρούνται (E12).
+- Προαιρετικά tests `@Tag("live-api")` με πραγματικές κλήσεις σε Wikidata και Open Library, εκτός του βασικού CI (`./mvnw test -Plive-api-tests`) (E5).
 - Client Open Library (`OpenLibraryExternalSource`): αναζήτηση βιβλίου ανά τίτλο με συγγραφείς και πρώτη χρονιά έκδοσης, στην κοινή διεπαφή `ExternalSource` με το Wikidata (E5-S3).
 
 ### Διορθώθηκαν
@@ -46,6 +49,7 @@
 - Integration test για την ένταξη σε ομάδα και end-to-end test της ροής χρηστών και ομάδων.
 - Frontend για ομάδες: οι ομάδες μου με φόρμα δημιουργίας, ένταξη με κωδικό, λεπτομέρειες ομάδας με λίστα μελών, αποχώρηση και αφαίρεση μέλους (US-20, US-21, US-22).
 - README με οδηγίες εγκατάστασης και εκτέλεσης, CHANGELOG και QA checklist (US-03).
+- Ταυτοχρονισμός στο κοινό ημερολόγιο: ADR 005 (unique constraints, optimistic locking με `@Version` και retry), αυτόματη επανάληψη της σύνδεσης όταν δύο μέλη αλλάζουν ταυτόχρονα την κατάσταση της session (`OptimisticRetry`, `RetryingJournalLinkService`) και integration tests με δύο threads (E4-S4).
 
 ### Γνωστά θέματα
 
