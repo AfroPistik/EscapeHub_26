@@ -2,7 +2,13 @@ openapi: 3.0.3
 info:
   title: EscapeHub API
   version: 1.0.0
-  description: OpenAPI specification for EscapeHub Authentication and Teams management.
+  description: >-
+    OpenAPI specification of the EscapeHub API: authentication, teams, mission catalog, mission sessions
+    and player actions, shared journal and external-source lookup.
+    A non-numeric {id} or {teamId} returns 400 VALIDATION_ERROR.
+    Known limitation: for teams and sessions, an id that does not exist returns 404, while an existing id
+    that the user may not access returns 403, so a logged-in user can tell which ids exist.
+    Accepted for the MVP; no data of the resource is returned in either case.
 
 servers:
   - url: http://localhost:8080/api
@@ -15,19 +21,19 @@ components:
       in: cookie
       name: JSESSIONID
 
-      responses:
-        ServiceUnavailable:
-          description: An external source is temporarily unavailable (EXTERNAL_SERVICE_UNAVAILABLE)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        BadGateway:
-          description: An external source returned an error or an invalid response (EXTERNAL_BAD_GATEWAY)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+  responses:
+    ServiceUnavailable:
+      description: An external source is unavailable (EXTERNAL_SERVICE_UNAVAILABLE) or the rate limit was reached (RATE_LIMIT_EXCEEDED)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    BadGateway:
+      description: An external source returned an error or an invalid response (EXTERNAL_BAD_GATEWAY)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
 
   schemas:
     UserResponse:
@@ -51,12 +57,17 @@ components:
       properties:
         username:
           type: string
+          minLength: 3
+          maxLength: 30
         email:
           type: string
           format: email
+          maxLength: 255
         password:
           type: string
           format: password
+          minLength: 8
+          maxLength: 72
 
     LoginRequest:
       type: object
@@ -66,7 +77,7 @@ components:
       properties:
         email:
           type: string
-          format: email
+          description: Only checked for not blank; a value that is not an email gives 401, not 400.
         password:
           type: string
           format: password
@@ -78,6 +89,9 @@ components:
       properties:
         name:
           type: string
+          minLength: 3
+          maxLength: 50
+          description: Leading and trailing spaces are removed before the length is checked.
 
     JoinTeamRequest:
       type: object
@@ -393,6 +407,131 @@ components:
           type: integer
           example: 60
 
+    RouteView:
+      type: object
+      description: An investigation route (a stage unlocked from the start) and the team's progress on it.
+      properties:
+        stageId:
+          type: string
+        title:
+          type: string
+        unlocked:
+          type: boolean
+        completed:
+          type: boolean
+          description: True when every required puzzle of the stage is solved
+        solvedPuzzles:
+          type: integer
+        totalPuzzles:
+          type: integer
+
+    FinalStageStatus:
+      type: object
+      description: Status of a final stage (unlocked by combining evidence). Says how many evidence items are missing, never which ones.
+      properties:
+        stageId:
+          type: string
+        title:
+          type: string
+        unlocked:
+          type: boolean
+        requiredCount:
+          type: integer
+        missingCount:
+          type: integer
+        message:
+          type: string
+
+    FinalArchiveView:
+      type: object
+      description: The final archive. While the final stage is locked, title, text and victoryMessage are null. victoryMessage is set only when the mission is completed.
+      properties:
+        unlocked:
+          type: boolean
+        completed:
+          type: boolean
+        title:
+          type: string
+          nullable: true
+        text:
+          type: string
+          nullable: true
+        victoryMessage:
+          type: string
+          nullable: true
+
+    MissionContentView:
+      type: object
+      description: Puzzles of each unlocked stage and the content of revealed evidence. Evidence that is not revealed is not listed, and a locked puzzle has no description.
+      properties:
+        stages:
+          type: array
+          items:
+            type: object
+            properties:
+              stageId:
+                type: string
+              title:
+                type: string
+              puzzles:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    puzzleId:
+                      type: string
+                    description:
+                      type: string
+                      nullable: true
+                      description: Null while the puzzle is locked
+                    solved:
+                      type: boolean
+                    locked:
+                      type: boolean
+                      description: True when a prerequisite puzzle is not solved yet
+                    missingPrerequisiteIds:
+                      type: array
+                      items:
+                        type: string
+        evidences:
+          type: array
+          items:
+            type: object
+            properties:
+              evidenceId:
+                type: string
+              title:
+                type: string
+              content:
+                type: string
+
+    AddJournalEntryRequest:
+      type: object
+      required:
+        - evidenceId
+      properties:
+        evidenceId:
+          type: string
+          maxLength: 100
+
+    JournalEntryResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        sessionId:
+          type: integer
+          format: int64
+        evidenceId:
+          type: string
+        addedByUserId:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+
     LookupItem:
       type: object
       description: One search result (a person or a book) with its properties from the external source
@@ -466,8 +605,9 @@ components:
             - ALREADY_MEMBER
             - OWNER_CANNOT_LEAVE
             - OWNER_CANNOT_REMOVE_SELF
-            - EXTERNAL_SERVICE_UNAVAILABLE
             - EXTERNAL_BAD_GATEWAY
+            - EVIDENCE_NOT_REVEALED
+            - EVIDENCE_ALREADY_IN_JOURNAL
             - SESSION_NOT_ACTIVE
             - EVIDENCE_NOT_IN_JOURNAL
             - EVIDENCE_ALREADY_LINKED
@@ -535,8 +675,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: Validation error (email or password missing or blank)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Invalid credentials
+          description: Invalid credentials (INVALID_CREDENTIALS)
           content:
             application/json:
               schema:
@@ -560,8 +706,9 @@ paths:
 
   /auth/me:
     get:
-      summary: Get current authenticated user profile
-      description: "Required access: Authenticated user"
+      summary: Get current authenticated user profile (deprecated, use /users/me)
+      description: "Required access: Authenticated user. Deprecated alias of GET /users/me, kept for compatibility; same response."
+      deprecated: true
       security:
         - sessionAuth: []
       responses:
@@ -592,6 +739,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /missions/{id}/start:
     post:
@@ -1021,7 +1174,7 @@ paths:
             schema:
               $ref: '#/components/schemas/AddJournalNoteRequest'
       responses:
-        '200':
+        '201':
           description: The saved note
           content:
             application/json:
@@ -1040,7 +1193,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Not a member of the session's team (NOT_A_MEMBER) or the evidence is not revealed yet (EVIDENCE_NOT_REVEALED)
+          description: Not a member of the session's team (NOT_A_MEMBER)
           content:
             application/json:
               schema:
@@ -1053,6 +1206,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: The session is not active (SESSION_NOT_ACTIVE) or the evidence is not in the journal (EVIDENCE_NOT_IN_JOURNAL)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The evidence is not revealed in this session (EVIDENCE_NOT_REVEALED)
           content:
             application/json:
               schema:
@@ -1117,7 +1276,7 @@ paths:
             schema:
               $ref: '#/components/schemas/AddEvidenceLinkRequest'
       responses:
-        '200':
+        '201':
           description: The saved link and the stages it unlocked
           content:
             application/json:
@@ -1136,7 +1295,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Not a member of the session's team (NOT_A_MEMBER) or one of the evidence items is not revealed yet (EVIDENCE_NOT_REVEALED)
+          description: Not a member of the session's team (NOT_A_MEMBER)
           content:
             application/json:
               schema:
@@ -1149,6 +1308,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: The session is not active (SESSION_NOT_ACTIVE), an evidence is not in the journal (EVIDENCE_NOT_IN_JOURNAL) or the pair is already linked (EVIDENCE_ALREADY_LINKED, also for simultaneous requests)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: One of the evidence items is not revealed in this session (EVIDENCE_NOT_REVEALED)
           content:
             application/json:
               schema:
@@ -1192,6 +1357,338 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /sessions/{id}/routes:
+    get:
+      summary: List the investigation routes of a session
+      description: "Required access: Member of the session's team"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The routes (stages unlocked from the start), sorted by stageId
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RouteView'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the session's team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session or mission definition not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /sessions/{id}/final-stage:
+    get:
+      summary: Get the status of the final stage(s) of a session
+      description: "Required access: Member of the session's team"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Status of each final stage, sorted by stageId
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FinalStageStatus'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the session's team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session or mission definition not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /sessions/{id}/final-archive:
+    get:
+      summary: Open the final archive of a session
+      description: "Required access: Member of the session's team. The archive text is returned only after the final stage is unlocked; before that the response has unlocked=false and null texts (200, not an error)."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The final archive (locked or open)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinalArchiveView'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the session's team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session, mission definition or final archive not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /sessions/{id}/content:
+    get:
+      summary: Get the puzzles of the unlocked stages and the content of revealed evidence
+      description: "Required access: Member of the session's team"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Content for the mission screen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissionContentView'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the session's team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session or mission definition not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /sessions/{id}/journal:
+    post:
+      summary: Add a revealed evidence to the shared journal
+      description: "Required access: Member of the session's team. Only revealed evidence can be added, once per session."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddJournalEntryRequest'
+      responses:
+        '201':
+          description: The new journal entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JournalEntryResponse'
+        '400':
+          description: Validation error (VALIDATION_ERROR), e.g. blank evidenceId or longer than 100 characters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the session's team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The session is not active (SESSION_NOT_ACTIVE) or the evidence is already in the journal (EVIDENCE_ALREADY_IN_JOURNAL, also for simultaneous requests)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The evidence is not revealed in this session (EVIDENCE_NOT_REVEALED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      summary: List the entries of the shared journal
+      description: "Required access: Member of the session's team"
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Journal entries, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JournalEntryResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the session's team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /sessions/{id}/lookup:
+    get:
+      summary: Search an external source (Wikidata, Open Library) for an external-lookup puzzle
+      description: "Required access: Member of the session's team. Access is checked before the parameters. The puzzle answer is not checked here; it is submitted to POST /sessions/{id}/answers."
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: source
+          in: query
+          required: true
+          schema:
+            type: string
+            example: wikidata
+        - name: type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - PERSON
+              - BOOK
+        - name: term
+          in: query
+          required: true
+          description: Leading and trailing spaces are removed; 1 to 200 characters after that.
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: Search results (empty list when nothing was found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LookupResponse'
+        '400':
+          description: Validation error (VALIDATION_ERROR) - missing source, type or term, invalid type, blank or too long term, or unsupported source
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the session's team (NOT_A_MEMBER)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session not found (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /teams:
     post:
@@ -1266,6 +1763,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TeamResponse'
+        '400':
+          description: Validation error (invite code missing or blank)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Not authenticated
           content:
@@ -1288,7 +1791,7 @@ paths:
   /teams/{id}:
     get:
       summary: Get details of a specific team
-      description: "Required access: Team Member (OWNER or MEMBER)"
+      description: "Required access: Team Member (OWNER or MEMBER). Every member, not only the OWNER, sees the inviteCode, so any member can invite others (intended)."
       security:
         - sessionAuth: []
       parameters:
@@ -1313,40 +1816,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: User is not a member of this team
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Team not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-
-    delete:
-      summary: Disband / delete a team
-      description: "Required access: Team OWNER only"
-      security:
-        - sessionAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
-      responses:
-        '204':
-          description: Team deleted
-        '401':
-          description: Not authenticated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: Only the team OWNER can delete the team
           content:
             application/json:
               schema:
@@ -1469,13 +1938,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Only the team OWNER can remove members
+          description: The caller is not a member of the team (NOT_A_MEMBER) or is not its OWNER (FORBIDDEN)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: Team or member not found
+          description: Team not found (TEAM_NOT_FOUND), or the user to remove ({userId}) is not a member of the team (NOT_A_MEMBER)
           content:
             application/json:
               schema:

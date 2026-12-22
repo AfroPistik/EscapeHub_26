@@ -82,7 +82,7 @@ $env:APP_VERSION="0.3.0"; docker compose up
 
 ## API
 
-Η περιγραφή της σύμβασης (αιτήματα, απαντήσεις, κωδικοί σφαλμάτων) βρίσκεται στο [`docs/openapi.yaml`](docs/openapi.yaml). Ο παρακάτω πίνακας δείχνει τα endpoints που υπάρχουν στον κώδικα. Οι διαφορές από το openapi καταγράφονται στα «Γνωστά θέματα» του [CHANGELOG](CHANGELOG.md).
+Η περιγραφή της σύμβασης (αιτήματα, απαντήσεις, κωδικοί σφαλμάτων) βρίσκεται στο [`docs/openapi.yaml`](docs/openapi.yaml). Ο παρακάτω πίνακας δείχνει τα endpoints χρηστών και ομάδων. Το openapi περιγράφει όλα τα endpoints του κώδικα, και το `OpenApiSyncIntegrationTest` αποτυγχάνει αν ένα endpoint του κώδικα λείπει από το openapi ή το αντίστροφο (#228).
 
 Η ταυτοποίηση γίνεται με session cookie (`JSESSIONID`). Τα σφάλματα επιστρέφονται σε κοινή μορφή `{ code, message, timestamp, fieldErrors }`.
 
@@ -91,7 +91,8 @@ $env:APP_VERSION="0.3.0"; docker compose up
 | POST | `/api/auth/register` | Δημόσιο | Εγγραφή χρήστη |
 | POST | `/api/auth/login` | Δημόσιο | Είσοδος και δημιουργία session |
 | POST | `/api/auth/logout` | Συνδεδεμένος | Έξοδος |
-| GET | `/api/auth/me` | Συνδεδεμένος | Στοιχεία τρέχοντος χρήστη (προσωρινά και ως `/api/users/me`) |
+| GET | `/api/users/me` | Συνδεδεμένος | Στοιχεία τρέχοντος χρήστη |
+| GET | `/api/auth/me` | Συνδεδεμένος | Deprecated: ίδιο με το `/api/users/me`, αφαιρείται μετά το v1.0.0 (#50, #228) |
 | POST | `/api/teams` | Συνδεδεμένος | Δημιουργία ομάδας (ο δημιουργός γίνεται OWNER) |
 | GET | `/api/teams/mine` | Συνδεδεμένος | Οι ομάδες μου |
 | POST | `/api/teams/join` | Συνδεδεμένος | Ένταξη με invite code |
