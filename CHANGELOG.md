@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+### Προστέθηκαν
+- Test συμφωνίας `OpenApiSyncIntegrationTest`: συγκρίνει τα endpoints του κώδικα (από το Spring) με το `docs/openapi.yaml` και προς τις δύο κατευθύνσεις, και ελέγχει ότι οι κωδικοί σφαλμάτων είναι ίδιοι με το `ErrorCode`, ότι κάθε `$ref` υπάρχει και ότι το `securitySchemes` δεν έχει ξένα πεδία (E13, #228).
+- Στο `docs/openapi.yaml`: τα endpoints `routes`, `final-stage`, `final-archive`, `content`, `lookup` και `GET`/`POST /journal`, που υπήρχαν στον κώδικα χωρίς τεκμηρίωση (E13, #228).
+
+### Υπό κατάργηση
+- `GET /api/auth/me`: deprecated alias του `GET /api/users/me` (ίδια απάντηση), που είναι το κύριο endpoint και το χρησιμοποιεί το frontend. Αφαιρείται μετά το v1.0.0. Το `GET /api/teams/mine` μένει όπως είναι (απόφαση στο #228 για το #50).
+
+### Διορθώθηκαν
+- `docs/openapi.yaml` (E13, #228): αφαιρέθηκε το `DELETE /api/teams/{id}`, που δεν υπάρχει στον κώδικα· προστέθηκαν τα 400 στο login και στο join, το 401 στο `/users/me` και τα όρια μήκους των πεδίων· 201 και 422 (`EVIDENCE_NOT_REVEALED`) στα `journal/notes` και `journal/links`· το enum των κωδικών σφάλματος έγινε ίδιο με το `ErrorCode` (χωρίς διπλότυπο)· τα κοινά responses 502/503 μετακινήθηκαν από το `securitySchemes` στο `components.responses`.
+
 ## [0.2.0] - 2026-12-19
 
 ### Προστέθηκαν
@@ -54,10 +64,10 @@
 
 Τα παρακάτω βρέθηκαν στο QA της Ημέρας 6 (`docs/qa-checklist.md`, issue #NN):
 
-- Το `GET /api/teams` δίνει 405. Η λίστα των ομάδων του χρήστη είναι το `GET /api/teams/mine`, ενώ το `docs/openapi.yaml` ορίζει `GET /api/teams`.
-- Η αποχώρηση είναι `DELETE /api/teams/{id}/members/me`, ενώ το openapi ορίζει `POST /api/teams/{id}/leave`.
+- Το `GET /api/teams` δίνει 405. Η λίστα των ομάδων του χρήστη είναι το `GET /api/teams/mine`, ενώ το `docs/openapi.yaml` ορίζει `GET /api/teams`. (Το openapi διορθώθηκε στο #228.)
+- Η αποχώρηση είναι `DELETE /api/teams/{id}/members/me`, ενώ το openapi ορίζει `POST /api/teams/{id}/leave`. (Το openapi διορθώθηκε στο #228.)
 - Το πεδίο `members` είναι κενό στις απαντήσεις του `POST /api/teams` και του `GET /api/teams/{id}`. Τα μέλη επιστρέφονται από το `GET /api/teams/{id}/members`.
-- Το openapi δεν περιέχει τα `/api/teams/mine`, `/api/teams/{id}/members` και `/api/users/me`.
+- Το openapi δεν περιέχει τα `/api/teams/mine`, `/api/teams/{id}/members` και `/api/users/me`. (Προστέθηκαν· από το #228 ένα test κρατά το openapi ίδιο με τον κώδικα.)
 - Μικρά: `createdAt` είναι `null` στην απάντηση του join και ο κωδικός σφάλματος 403 διαφέρει ανάμεσα στα endpoints (`NOT_A_MEMBER` και `FORBIDDEN`).
-- Το endpoint των στοιχείων χρήστη υποστηρίζει προσωρινά δύο paths (`/api/auth/me` και `/api/users/me`) μέχρι να αποφασίσει η ομάδα (issue #50).
+- Το endpoint των στοιχείων χρήστη υποστηρίζει προσωρινά δύο paths (`/api/auth/me` και `/api/users/me`) μέχρι να αποφασίσει η ομάδα (issue #50). (Αποφασίστηκε στο #228: κύριο το `/api/users/me`, το `/api/auth/me` deprecated και αφαιρείται μετά το v1.0.0.)
 - Το CSRF είναι απενεργοποιημένο στο Sprint 1 (απόφαση καταγεγραμμένη στο `SecurityConfig`). Να επανεξεταστεί πριν από πραγματική χρήση.
