@@ -53,6 +53,7 @@ class SessionEndpointsAccessIntegrationTest extends IntegrationTestBase {
             new Endpoint("GET", "/api/sessions/{id}/routes", null),
             new Endpoint("GET", "/api/sessions/{id}/content", null),
             new Endpoint("GET", "/api/sessions/{id}/lookup", null),
+            new Endpoint("GET", "/api/sessions/{id}/lookup/author", null),
             new Endpoint("GET", "/api/sessions/{id}/final-stage", null),
             new Endpoint("GET", "/api/sessions/{id}/final-archive", null),
             new Endpoint("POST", "/api/sessions/{id}/journal", "{\"evidenceId\":\"ev-a\"}"),
