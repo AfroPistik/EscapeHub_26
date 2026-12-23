@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * ev-1 αποκαλυμμένο στην αρχή, ev-2 αποκαλύπτεται όταν λυθεί ο p-1, ev-3 είναι ελεύθερο.
  * stage-2 ξεκλειδώνει όταν αποκαλυφθούν ev-1 και ev-2, stage-3 όταν αποκαλυφθούν ev-1 και ev-3.
  * Ο p-2 ανήκει στο stage-2 και απαιτεί τον p-1.
+ * Τελικά στάδια (E9) είναι τα stage-2 και stage-3: η αποστολή ολοκληρώνεται όταν ξεκλειδώσουν και τα δύο.
  */
 class StandardMissionEngineTransitionTest {
 
@@ -199,7 +200,9 @@ class StandardMissionEngineTransitionTest {
 
     @Test
     void combineEvidenceRejectsCombinationWithoutRule() {
-        MissionState state = applied(applied(initial(), new SubmitAnswer("p-1", "1610")), new InspectItem("ev-3"));
+        // Αποθηκευμένη κατάσταση, ώστε η αποστολή να μην έχει ήδη ολοκληρωθεί (το stage-2 μένει κλειδωμένο).
+        MissionState state = new MissionState(
+                Set.of("ev-1", "ev-2", "ev-3"), Set.of("stage-1"), Set.of("p-1"), Status.ACTIVE);
 
         assertRejected(engine.apply(definition, state, new CombineEvidence("ev-2", "ev-3")),
                 RejectionReason.INVALID_COMBINATION);
@@ -222,6 +225,57 @@ class StandardMissionEngineTransitionTest {
 
         assertThat(updated.unlockedStageIds()).containsExactlyInAnyOrder("stage-1", "stage-2");
         assertThat(updated.revealedEvidenceIds()).containsExactlyInAnyOrder("ev-1", "ev-2");
+    }
+
+    // ---------- Ολοκλήρωση αποστολής (E9) ----------
+
+    @Test
+    void missionCompletesWhenTheLastFinalStageUnlocks() {
+        MissionState afterP1 = applied(initial(), new SubmitAnswer("p-1", "1610"));
+        assertThat(afterP1.status()).isEqualTo(Status.ACTIVE);
+
+        MissionState done = applied(afterP1, new InspectItem("ev-3"));
+
+        assertThat(done.status()).isEqualTo(Status.COMPLETED);
+        assertThat(done.unlockedStageIds()).containsExactlyInAnyOrder("stage-1", "stage-2", "stage-3");
+    }
+
+    @Test
+    void missionStaysActiveWhileSomeFinalStageIsStillLocked() {
+        MissionState updated = applied(initial(), new InspectItem("ev-3"));
+
+        assertThat(updated.unlockedStageIds()).contains("stage-3").doesNotContain("stage-2");
+        assertThat(updated.status()).isEqualTo(Status.ACTIVE);
+    }
+
+    @Test
+    void missionCompletesWhenCombineUnlocksTheLastFinalStage() {
+        MissionState stored = new MissionState(
+                Set.of("ev-1", "ev-2", "ev-3"), Set.of("stage-1", "stage-3"), Set.of("p-1"), Status.ACTIVE);
+
+        MissionState updated = applied(stored, new CombineEvidence("ev-1", "ev-2"));
+
+        assertThat(updated.unlockedStageIds()).containsExactlyInAnyOrder("stage-1", "stage-2", "stage-3");
+        assertThat(updated.status()).isEqualTo(Status.COMPLETED);
+    }
+
+    @Test
+    void completedMissionRejectsFurtherActions() {
+        MissionState done = applied(applied(initial(), new SubmitAnswer("p-1", "1610")), new InspectItem("ev-3"));
+
+        assertRejected(engine.apply(definition, done, new SubmitAnswer("p-2", "ALPHA")),
+                RejectionReason.MISSION_NOT_ACTIVE);
+    }
+
+    @Test
+    void missionWithoutRequiresAllRuleNeverCompletes() {
+        MissionDefinition noFinalStage = lockedStageDefinition();
+        MissionState state = engine.initialState(noFinalStage);
+
+        ApplyResult result = engine.apply(noFinalStage, state, new SubmitAnswer("p-open", "A"));
+
+        assertThat(result).isInstanceOf(Applied.class);
+        assertThat(((Applied) result).newState().status()).isEqualTo(Status.ACTIVE);
     }
 
     // ---------- Ανενεργή αποστολή και μη έγκυρες είσοδοι ----------
