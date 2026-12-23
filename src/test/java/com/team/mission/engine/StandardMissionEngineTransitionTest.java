@@ -230,11 +230,15 @@ class StandardMissionEngineTransitionTest {
     // ---------- Ολοκλήρωση αποστολής (E9) ----------
 
     @Test
-    void missionCompletesWhenTheLastFinalStageUnlocks() {
+    void missionCompletesWhenFinalStagesAreUnlockedAndTheirPuzzlesSolved() {
         MissionState afterP1 = applied(initial(), new SubmitAnswer("p-1", "1610"));
         assertThat(afterP1.status()).isEqualTo(Status.ACTIVE);
 
-        MissionState done = applied(afterP1, new InspectItem("ev-3"));
+        MissionState unlockedAll = applied(afterP1, new InspectItem("ev-3"));
+        assertThat(unlockedAll.unlockedStageIds()).containsExactlyInAnyOrder("stage-1", "stage-2", "stage-3");
+        assertThat(unlockedAll.status()).isEqualTo(Status.ACTIVE);   // ο γρίφος p-2 του stage-2 λείπει
+
+        MissionState done = applied(unlockedAll, new SubmitAnswer("p-2", "ALPHA"));
 
         assertThat(done.status()).isEqualTo(Status.COMPLETED);
         assertThat(done.unlockedStageIds()).containsExactlyInAnyOrder("stage-1", "stage-2", "stage-3");
@@ -251,7 +255,7 @@ class StandardMissionEngineTransitionTest {
     @Test
     void missionCompletesWhenCombineUnlocksTheLastFinalStage() {
         MissionState stored = new MissionState(
-                Set.of("ev-1", "ev-2", "ev-3"), Set.of("stage-1", "stage-3"), Set.of("p-1"), Status.ACTIVE);
+                Set.of("ev-1", "ev-2", "ev-3"), Set.of("stage-1", "stage-3"), Set.of("p-1", "p-2"), Status.ACTIVE);
 
         MissionState updated = applied(stored, new CombineEvidence("ev-1", "ev-2"));
 
@@ -261,9 +265,11 @@ class StandardMissionEngineTransitionTest {
 
     @Test
     void completedMissionRejectsFurtherActions() {
-        MissionState done = applied(applied(initial(), new SubmitAnswer("p-1", "1610")), new InspectItem("ev-3"));
+        MissionState done = applied(applied(applied(initial(), new SubmitAnswer("p-1", "1610")),
+                new InspectItem("ev-3")), new SubmitAnswer("p-2", "ALPHA"));
+        assertThat(done.status()).isEqualTo(Status.COMPLETED);
 
-        assertRejected(engine.apply(definition, done, new SubmitAnswer("p-2", "ALPHA")),
+        assertRejected(engine.apply(definition, done, new SubmitAnswer("p-1", "1610")),
                 RejectionReason.MISSION_NOT_ACTIVE);
     }
 
