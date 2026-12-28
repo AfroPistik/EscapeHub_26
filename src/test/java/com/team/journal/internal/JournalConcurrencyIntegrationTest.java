@@ -30,7 +30,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -125,19 +125,24 @@ class JournalConcurrencyIntegrationTest extends IntegrationTestBase {
         }
     }
 
-    /** Εκτελεί τις δύο ενέργειες ταυτόχρονα: και τα δύο threads ξεκινούν μαζί από το barrier. */
+    /** Εκτελεί τις δύο ενέργειες ταυτόχρονα: και τα δύο threads ξεκινούν μαζί με CountDownLatch. */
     private List<MvcResult> inParallel(Callable<MvcResult> first, Callable<MvcResult> second) throws Exception {
-        CyclicBarrier start = new CyclicBarrier(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             Future<MvcResult> a = pool.submit(() -> {
+                ready.countDown();
                 start.await(10, TimeUnit.SECONDS);
                 return first.call();
             });
             Future<MvcResult> b = pool.submit(() -> {
+                ready.countDown();
                 start.await(10, TimeUnit.SECONDS);
                 return second.call();
             });
+            ready.await(10, TimeUnit.SECONDS);
+            start.countDown();
             return List.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS));
         } finally {
             pool.shutdownNow();
@@ -177,7 +182,7 @@ class JournalConcurrencyIntegrationTest extends IntegrationTestBase {
         assertThat(count("journal_entries")).isEqualTo(1);
     }
 
-    @Test
+    @RepeatedTest(20)
     void differentEvidenceAddedSimultaneously_bothAreSaved() throws Exception {
         List<MvcResult> results = inParallel(addEntry(alice, "ev-a"), addEntry(bob, "ev-b"));
 
