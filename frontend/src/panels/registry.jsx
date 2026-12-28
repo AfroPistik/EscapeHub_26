@@ -2,6 +2,7 @@ import { MyTeamsPage } from '../pages/MyTeamsPage'
 import JoinTeamPage from '../pages/JoinTeamPage'
 import TeamDetailPage from '../pages/TeamDetailPage'
 import MissionPage from '../pages/MissionPage'
+import MissionsCatalogPage from '../pages/MissionsCatalogPage'
 
 /**
  * Μητρώο οθονών (panels). Κάθε αντικείμενο:
@@ -17,8 +18,8 @@ export const panels = [
     // Το React Router δίνει προτεραιότητα στο στατικό /teams/join έναντι του /teams/:id.
     { id: 'team-join', path: '/teams/join', title: 'Ένταξη με κωδικό', element: <JoinTeamPage />, nav: true },
     { id: 'team-detail', path: '/teams/:id', title: 'Ομάδα', element: <TeamDetailPage /> },
+    { id: 'missions', path: '/missions', title: 'Αποστολές', element: <MissionsCatalogPage />, nav: true },
     { id: 'mission', path: '/sessions/:id', title: 'Αποστολή', element: <MissionPage />, nav: false },
-    // Κατάλογος: προστίθεται στο Μέρος 2
 ]
 
 export const navPanels = panels.filter(panel => panel.nav)
