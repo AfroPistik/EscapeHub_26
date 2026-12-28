@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { sessionsApi } from '../api/sessionsApi'
 import { teamsApi } from '../api/teamsApi'
 import AnswerForm from '../components/AnswerForm'
+import CollaborativeStatus from '../components/CollaborativeStatus'
 import EvidencePanel from '../components/EvidencePanel'
 import JournalPanel from '../components/JournalPanel'
 import PuzzlesPanel from '../components/PuzzlesPanel'
@@ -13,6 +14,7 @@ import { emptyContent, sanitizeContent } from '../security/lockedContent'
 const LOCKED_CODES = ['EVIDENCE_LOCKED', 'STAGE_LOCKED', 'PREREQUISITE_NOT_SOLVED']
 // Στο ημερολόγιο, το EVIDENCE_NOT_REVEALED σημαίνει ότι η οθόνη έδειχνε στοιχείο που ο server δεν θεωρεί αποκαλυμμένο.
 const JOURNAL_SYNC_CODES = [...LOCKED_CODES, 'EVIDENCE_NOT_REVEALED']
+const COLLAB_POLL_INTERVAL_MS = 10000
 
 // Το key κάνει κάθε αποστολή ξεχωριστό στιγμιότυπο: όταν αλλάζει το id δεν μένει
 // κανένα state (ούτε περιεχόμενο) της προηγούμενης οθόνης.
@@ -22,10 +24,6 @@ export default function MissionPage() {
 }
 
 function MissionScreen({ id }) {
-  // alive: η σελίδα είναι ακόμα στην οθόνη. locked: έγινε 403 NOT_A_MEMBER και η οθόνη άδειασε.
-  // Μια απάντηση που έρχεται αργά, σε οποιαδήποτε από τις δύο περιπτώσεις, αγνοείται.
-  // Το locked δεν μηδενίζεται μέσα στο ίδιο στιγμιότυπο: μετά από NOT_A_MEMBER χρειάζεται
-  // νέα φόρτωση σελίδας ή άλλο id αποστολής (νέο στιγμιότυπο λόγω του key).
   const alive = useRef(true)
   const locked = useRef(false)
   useEffect(() => {
@@ -35,26 +33,26 @@ function MissionScreen({ id }) {
   const live = useCallback(() => alive.current && !locked.current, [])
 
   const [session, setSession] = useState(null)
-  // Η τελευταία session από τον server. Το loadContent τη χρειάζεται για να ελέγξει τι έχει αποκαλυφθεί.
   const sessionRef = useRef(null)
   const [routes, setRoutes] = useState([])
   const [routesError, setRoutesError] = useState('')
   const [content, setContent] = useState(emptyContent)
   const [contentError, setContentError] = useState('')
+  const [collabStatuses, setCollabStatuses] = useState({})
+  const [refreshingCollab, setRefreshingCollab] = useState(false)
   const [openEvidenceIds, setOpenEvidenceIds] = useState(() => new Set())
   const [inspectingId, setInspectingId] = useState(null)
   const [selectedPuzzleId, setSelectedPuzzleId] = useState('')
   const [entries, setEntries] = useState([])
   const [usernames, setUsernames] = useState({})
   const [loading, setLoading] = useState(true)
-  const [pageError, setPageError] = useState('') // 403/404 κ.λπ.: δεν δείχνουμε την οθόνη
+  const [pageError, setPageError] = useState('')
   const [journalLoading, setJournalLoading] = useState(false)
   const [journalError, setJournalError] = useState('')
   const [actionError, setActionError] = useState('')
   const [addingId, setAddingId] = useState(null)
   const [combining, setCombining] = useState(false)
 
-  // 403 NOT_A_MEMBER: αδειάζουμε ΟΛΟ το state και δείχνουμε μόνο το μήνυμα πρόσβασης.
   const lockScreen = useCallback(message => {
     locked.current = true
     sessionRef.current = null
@@ -63,6 +61,7 @@ function MissionScreen({ id }) {
     setRoutesError('')
     setContent(emptyContent())
     setContentError('')
+    setCollabStatuses({})
     setOpenEvidenceIds(new Set())
     setSelectedPuzzleId('')
     setEntries([])
@@ -70,10 +69,9 @@ function MissionScreen({ id }) {
     setJournalError('')
     setActionError('')
     setPageError(message)
-    setLoading(false) // να μη μείνει «Φόρτωση» αν άλλα αιτήματα είναι ακόμα σε εξέλιξη
+    setLoading(false)
   }, [])
 
-  // true όταν το σφάλμα ήταν NOT_A_MEMBER (και χειρίστηκε ήδη): ο καλών δεν κάνει τίποτα άλλο.
   const denyIfNotMember = useCallback(err => {
     if (err?.code !== 'NOT_A_MEMBER') return false
     if (alive.current) lockScreen(err.message)
@@ -88,7 +86,6 @@ function MissionScreen({ id }) {
     return s
   }, [id, live])
 
-  // Οι διαδρομές είναι δευτερεύουσες: αν αποτύχουν, δείχνουμε μήνυμα μόνο στο πάνελ τους.
   const loadRoutes = useCallback(async () => {
     try {
       const data = await sessionsApi.getRoutes(id)
@@ -101,17 +98,25 @@ function MissionScreen({ id }) {
     }
   }, [id, live, denyIfNotMember])
 
-  // Γρίφοι ανά διαδρομή και περιεχόμενο των αποκαλυμμένων στοιχείων.
-  // Το s είναι η ΤΕΛΕΥΤΑΙΑ session από τον server: ό,τι δεν έχει αποκαλυφθεί σε αυτήν δεν μπαίνει στο state.
-  // Αν δεν δοθεί, χρησιμοποιείται η τελευταία γνωστή. Για φρέσκο αποτέλεσμα μετά από ενέργεια
-  // να καλείται το refresh() και όχι το loadContent() παράλληλα με το loadSession().
+  const syncCollaborativeFromContent = useCallback(data => {
+    const list = Array.isArray(data?.collaborativePuzzles) ? data.collaborativePuzzles : []
+    if (list.length === 0) return
+    setCollabStatuses(prev => {
+      const next = { ...prev }
+      for (const item of list) {
+        if (item?.puzzleId) next[item.puzzleId] = item
+      }
+      return next
+    })
+  }, [])
+
   const loadContent = useCallback(async (s = sessionRef.current) => {
     try {
       const data = await sessionsApi.getContent(id)
       if (!live()) return
+      syncCollaborativeFromContent(data)
       const safe = sanitizeContent(data, s)
       setContent(safe)
-      // Ανοιχτό στοιχείο που δεν υπάρχει πια στο περιεχόμενο κλείνει (όχι ασυνεπής οθόνη).
       const ids = new Set(safe.evidences.map(e => e.evidenceId))
       setOpenEvidenceIds(prev => new Set([...prev].filter(x => ids.has(x))))
       setContentError('')
@@ -119,7 +124,42 @@ function MissionScreen({ id }) {
       if (denyIfNotMember(err)) return
       if (live()) setContentError(err.message)
     }
-  }, [id, live, denyIfNotMember])
+  }, [id, live, denyIfNotMember, syncCollaborativeFromContent])
+
+  const refreshCollaborative = useCallback(async puzzleIds => {
+    const ids = Array.isArray(puzzleIds) ? puzzleIds.filter(Boolean) : []
+    setRefreshingCollab(true)
+    try {
+      const contentData = await sessionsApi.getContent(id)
+      if (!live()) return
+      syncCollaborativeFromContent(contentData)
+      const s = sessionRef.current
+      if (s) setContent(sanitizeContent(contentData, s))
+
+      if (typeof sessionsApi.getCollaborativeStatus === 'function' && ids.length > 0) {
+        const results = await Promise.allSettled(
+          ids.map(pid => sessionsApi.getCollaborativeStatus(id, pid)),
+        )
+        if (!live()) return
+        setCollabStatuses(prev => {
+          const next = { ...prev }
+          results.forEach((res, idx) => {
+            if (res.status === 'fulfilled' && res.value?.puzzleId) {
+              next[res.value.puzzleId] = res.value
+            } else if (res.status === 'fulfilled' && res.value) {
+              next[ids[idx]] = { ...res.value, puzzleId: ids[idx] }
+            }
+          })
+          return next
+        })
+      }
+    } catch (err) {
+      if (denyIfNotMember(err)) return
+      if (live()) setActionError(`Η κατάσταση συνεργασίας δεν ανανεώθηκε. ${err.message}`)
+    } finally {
+      if (live()) setRefreshingCollab(false)
+    }
+  }, [id, live, denyIfNotMember, syncCollaborativeFromContent])
 
   const loadJournal = useCallback(async () => {
     setJournalLoading(true)
@@ -136,14 +176,12 @@ function MissionScreen({ id }) {
     }
   }, [id, live, denyIfNotMember])
 
-  // Πρώτα η session, μετά οι διαδρομές και το περιεχόμενο (που ελέγχεται με τη φρέσκια session).
   const refresh = useCallback(async () => {
     const s = await loadSession()
     if (!s) return
     await Promise.all([loadRoutes(), loadContent(s)])
   }, [loadSession, loadRoutes, loadContent])
 
-  // Συγχρονισμός μετά από κλείδωμα: το NOT_A_MEMBER αδειάζει την οθόνη, κάθε άλλο σφάλμα δείχνεται.
   const resync = useCallback(async () => {
     try {
       await refresh()
@@ -160,7 +198,6 @@ function MissionScreen({ id }) {
       try {
         const s = await loadSession()
         if (!active || !s) return
-        // τα ονόματα των μελών είναι δευτερεύοντα: αν αποτύχουν, δείχνουμε «άγνωστο μέλος»
         teamsApi.getMembers(s.teamId)
           .then(members => active && live() && setUsernames(Object.fromEntries(members.map(m => [m.userId, m.username]))))
           .catch(() => {})
@@ -178,6 +215,19 @@ function MissionScreen({ id }) {
 
   const completed = session?.status === 'COMPLETED'
 
+  // Περιοδική ανανέωση χωρίς WebSockets μόνο όσο υπάρχει γρίφος σε αναμονή συνεργάτη.
+  useEffect(() => {
+    const waitingIds = Object.entries(collabStatuses)
+      .filter(([, st]) => st?.state === 'WAITING_FOR_PARTNER')
+      .map(([pid]) => pid)
+    if (completed || waitingIds.length === 0) return
+
+    const timer = setInterval(() => {
+      refreshCollaborative(waitingIds)
+    }, COLLAB_POLL_INTERVAL_MS)
+    return () => clearInterval(timer)
+  }, [collabStatuses, completed, refreshCollaborative])
+
   const addToJournal = async evidenceId => {
     setActionError('')
     setAddingId(evidenceId)
@@ -187,7 +237,7 @@ function MissionScreen({ id }) {
     } catch (err) {
       if (denyIfNotMember(err)) return
       setActionError(err.message)
-      if (err.code === 'EVIDENCE_ALREADY_IN_JOURNAL') await loadJournal() // κάποιος άλλος πρόλαβε
+      if (err.code === 'EVIDENCE_ALREADY_IN_JOURNAL') await loadJournal()
       if (JOURNAL_SYNC_CODES.includes(err.code)) await resync()
     } finally {
       if (live()) setAddingId(null)
@@ -227,15 +277,19 @@ function MissionScreen({ id }) {
   }
 
   const submitAnswer = async (puzzleId, answer) => {
+    let response
     try {
-      await sessionsApi.submitAnswer(id, puzzleId, answer)
+      response = await sessionsApi.submitAnswer(id, puzzleId, answer)
     } catch (err) {
-      // Το σφάλμα το δείχνει η φόρμα. Αν όμως ήταν κλείδωμα, φέρνουμε την οθόνη στην κατάσταση του server.
       if (!denyIfNotMember(err) && LOCKED_CODES.includes(err.code)) await resync()
       throw err
     }
-    // Από εδώ και κάτω η απάντηση έχει γίνει δεκτή. Αν αποτύχει μόνο η ανανέωση,
-    // δεν είναι σφάλμα της φόρμας (αλλιώς μια νέα υποβολή θα έδινε PUZZLE_ALREADY_SOLVED).
+
+    if (response?.collaborativeStatus) {
+      const st = { ...response.collaborativeStatus, puzzleId: response.collaborativeStatus.puzzleId || puzzleId }
+      setCollabStatuses(prev => ({ ...prev, [puzzleId]: st }))
+    }
+
     setActionError('')
     try {
       await refresh()
@@ -254,10 +308,6 @@ function MissionScreen({ id }) {
     })
   }
 
-  // Άνοιγμα στοιχείου: καλεί το POST /inspect. Το 409 ALREADY_REVEALED σημαίνει ότι το στοιχείο
-  // είναι ήδη αποκαλυμμένο, άρα απλώς το ανοίγουμε. Σε 403 EVIDENCE_LOCKED (ή STAGE_LOCKED) το στοιχείο
-  // ΔΕΝ ανοίγει, δείχνουμε μήνυμα και η οθόνη ξαναφορτώνεται από τον server. Σε NOT_A_MEMBER
-  // αδειάζει όλη η οθόνη. Σε ολοκληρωμένη αποστολή δεν καλούμε το API (η μηχανή το απορρίπτει).
   const openEvidence = async evidenceId => {
     setActionError('')
     setInspectingId(evidenceId)
@@ -305,6 +355,8 @@ function MissionScreen({ id }) {
   const evidenceTitles = Object.fromEntries(
     content.evidences.map(ev => [ev.evidenceId, ev.title]),
   )
+  const collabEntries = Object.entries(collabStatuses)
+  const activeCollabStatus = collabStatuses[selectedPuzzleId] ?? null
 
   return (
     <main>
@@ -328,6 +380,14 @@ function MissionScreen({ id }) {
         onSelectPuzzle={setSelectedPuzzleId}
         readOnly={completed}
       />
+      {collabEntries.map(([puzzleId, status]) => (
+        <CollaborativeStatus
+          key={puzzleId}
+          status={status}
+          refreshing={refreshingCollab}
+          onRefresh={() => refreshCollaborative(Object.keys(collabStatuses))}
+        />
+      ))}
       <EvidencePanel
         evidences={content.evidences}
         openIds={openEvidenceIds}
@@ -335,7 +395,12 @@ function MissionScreen({ id }) {
         onOpen={openEvidence}
         onClose={closeEvidence}
       />
-      <AnswerForm onSubmit={submitAnswer} disabled={completed} selectedPuzzleId={selectedPuzzleId} />
+      <AnswerForm
+        onSubmit={submitAnswer}
+        disabled={completed}
+        selectedPuzzleId={selectedPuzzleId}
+        collaborativeStatus={activeCollabStatus}
+      />
       <JournalPanel
         entries={entries}
         usernames={usernames}

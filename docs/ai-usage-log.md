@@ -49,3 +49,10 @@
 - **Τι προτάθηκε / έγινε αποδεκτό:** Εγγραφή στο panel registry, φόρτωση ομάδων/αποστολών, έλεγχος ενεργής session για κουμπί «Συνέχεια» / «Έναρξη» και φιλικά μηνύματα σφαλμάτων μέσω `errors.js`.
 - **Τι προσαρμόστηκε / παρατηρήθηκε:** Διορθώθηκε διπλή διαδρομή `frontend/frontend` σε εντολή PowerShell. Καταγράφηκε timeout στους παράλληλους forks workers του Vitest (αντιμετωπίστηκε με `--maxWorkers=1 --no-file-parallelism`).
 - **Επαλήθευση:** `npx vitest run src/panels/registry.test.jsx --maxWorkers=1 --no-file-parallelism` (2/2), `npx vitest run src/pages/MissionsCatalogPage.test.jsx --maxWorkers=1 --no-file-parallelism` (8/8), `npm run build` (επιτυχές).
+
+## Issue #268 (E15) – Ένδειξη «περιμένει συνεργάτη» στην οθόνη της αποστολής
+- **Ημερομηνία:** 2026-12-28
+- **Branch:** feature/E15-collab-waiting-ui
+- **Σκοπός:** Υποστήριξη κατάστασης συνεργατικού γρίφου (`sessionsApi.js`, `frontend/mock/server.js`, `CollaborativeStatus.jsx`, `AnswerForm.jsx`, `MissionPage.jsx`), αποτροπή διπλής υποβολής του ίδιου κομματιού, ανανέωση χωρίς WebSockets (κουμπί + περιοδικό polling) και Vitest tests (`MissionPage.collab.test.jsx`).
+- **Τι προσαρμόστηκε / παρατηρήθηκε:** Το Vitest forks pool εμφάνιζε timeout στα Windows· χρησιμοποιήθηκε `--pool=threads --maxWorkers=1 --no-file-parallelism`.
+- **Επαλήθευση:** `npx vitest run src/pages/MissionPage.collab.test.jsx --pool=threads --maxWorkers=1 --no-file-parallelism` (3/3) και `npm run build` (επιτυχές).
