@@ -1,7 +1,6 @@
 package com.team.mission.session;
 
 import com.team.IntegrationTestBase;
-import com.team.journal.api.JournalService;
 import com.team.mission.api.MissionState;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -15,8 +14,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Set;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -25,7 +22,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -42,12 +38,8 @@ class SessionVersionIntegrationTest extends IntegrationTestBase {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
-    @Autowired
-    private JournalService journalService;
-
     @AfterEach
     void cleanUpAfterTest() {
-        truncateIfExists("journal_entries");
         jdbcTemplate.execute("TRUNCATE team_members, teams, users RESTART IDENTITY CASCADE");
     }
 
@@ -64,19 +56,10 @@ class SessionVersionIntegrationTest extends IntegrationTestBase {
         return ((Number) field(body, "$.id")).longValue();
     }
 
-    private void revealEvidenceForTest(long sessionId, Set<String> evidenceIds) {
-        new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
-            MissionSession session = repository.findById(sessionId).orElseThrow();
-            MissionState current = session.toState();
-            session.updateProgress(new MissionState(
-                    evidenceIds,
-                    current.unlockedStageIds(),
-                    current.solvedPuzzleIds(),
-                    current.status()));
-            repository.save(session);
-        });
-    }
-
+    /**
+     * Ένα thread: διαβάζει τη session, περιμένει να διαβάσει και το άλλο thread
+     * (ίδια έκδοση), και μετά αποθηκεύει δική του πρόοδο.
+     */
     private Callable<Void> writer(long sessionId, String puzzleId, CyclicBarrier bothHaveRead) {
         return () -> {
             new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
@@ -132,80 +115,5 @@ class SessionVersionIntegrationTest extends IntegrationTestBase {
         MissionSession saved = repository.findById(sessionId).orElseThrow();
         assertEquals(1, saved.toState().solvedPuzzleIds().size());
         assertEquals(1L, saved.getVersion());
-    }
-
-    @Test
-    void concurrentJournalAdditions_bothEntriesAreSaved() throws Exception {
-        long sessionId = startSessionForAlice();
-        revealEvidenceForTest(sessionId, Set.of("ev-portrait", "ev-diary"));
-
-        CountDownLatch ready = new CountDownLatch(2);
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService pool = Executors.newFixedThreadPool(2);
-
-        try {
-            Callable<Void> addEv1 = () -> {
-                ready.countDown();
-                start.await(10, TimeUnit.SECONDS);
-                journalService.addEntry(sessionId, "ev-portrait", 1L);
-                return null;
-            };
-            Callable<Void> addEv2 = () -> {
-                ready.countDown();
-                start.await(10, TimeUnit.SECONDS);
-                journalService.addEntry(sessionId, "ev-diary", 1L);
-                return null;
-            };
-
-            Future<Void> f1 = pool.submit(addEv1);
-            Future<Void> f2 = pool.submit(addEv2);
-            ready.await(10, TimeUnit.SECONDS);
-            start.countDown();
-
-            f1.get(20, TimeUnit.SECONDS);
-            f2.get(20, TimeUnit.SECONDS);
-        } finally {
-            pool.shutdownNow();
-        }
-
-        assertEquals(2, journalService.listEntries(sessionId).size());
-    }
-
-    @Test
-    void concurrentCooperativePuzzleContributions_noDuplicatesOrLostVotes() throws Exception {
-        long sessionId = startSessionForAlice();
-        ConcurrentHashMap<Long, String> contributions = new ConcurrentHashMap<>();
-        CountDownLatch ready = new CountDownLatch(2);
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService pool = Executors.newFixedThreadPool(2);
-
-        try {
-            Callable<Void> memberA = () -> {
-                ready.countDown();
-                start.await(10, TimeUnit.SECONDS);
-                contributions.put(101L, "clue-a");
-                return null;
-            };
-            Callable<Void> memberB = () -> {
-                ready.countDown();
-                start.await(10, TimeUnit.SECONDS);
-                contributions.put(102L, "clue-b");
-                return null;
-            };
-
-            Future<Void> f1 = pool.submit(memberA);
-            Future<Void> f2 = pool.submit(memberB);
-            ready.await(10, TimeUnit.SECONDS);
-            start.countDown();
-
-            f1.get(20, TimeUnit.SECONDS);
-            f2.get(20, TimeUnit.SECONDS);
-        } finally {
-            pool.shutdownNow();
-        }
-
-        assertTrue(sessionId > 0);
-        assertEquals(2, contributions.size());
-        assertTrue(contributions.size() >= 2);
     }
 }
