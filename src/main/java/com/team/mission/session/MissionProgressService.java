@@ -19,6 +19,7 @@ import com.team.mission.model.Status;
 import com.team.puzzle.CollaborativeContributionStore;
 import com.team.puzzle.CollaborativePuzzleType;
 import com.team.puzzle.CollaborativeStatus;
+import com.team.puzzle.ExternalLookupPuzzleType;
 import com.team.puzzle.PuzzleContext;
 import com.team.puzzle.PuzzleResult;
 import com.team.puzzle.PuzzleTypeRegistry;
@@ -84,6 +85,11 @@ public class MissionProgressService {
             if (collaborative.isPresent()) {
                 return applyContribution(sessionId, session, definition, collaborative.get(), submit);
             }
+            Optional<Puzzle> lookup = findPuzzle(definition, submit.puzzleId(), ExternalLookupPuzzleType.NAME)
+                    .filter(p -> p.answerTemplate() != null && !p.answerTemplate().isBlank());
+            if (lookup.isPresent()) {
+                return applyExternalLookup(sessionId, session, definition, lookup.get(), submit);
+            }
         }
         return applyToEngine(sessionId, session, definition, action);
     }
@@ -137,6 +143,26 @@ public class MissionProgressService {
             // Όλα τα κομμάτια από ≥2 χρήστες: η μηχανή εφαρμόζει τους κανόνες σαν να δόθηκε η λύση.
             case SOLVED -> applyToEngine(sessionId, session, definition, new SubmitAnswer(puzzle.id(), puzzle.solution()));
         };
+    }
+
+    /** External-lookup γρίφοι (E5-S6): η απάντηση κρίνεται από το snapshot, όχι από το puzzle.solution(). */
+    private ApplyResult applyExternalLookup(long sessionId, MissionSession session, MissionDefinition definition,
+                                            Puzzle puzzle, SubmitAnswer submit) {
+        MissionState state = session.toState();
+        // Κλειδωμένος ή ήδη λυμένος γρίφος: την απόρριψη τη δίνει η μηχανή.
+        if (!engine.canPerform(definition, state, submit)) {
+            return engine.apply(definition, state, submit);
+        }
+
+        Map<String, Object> config = Map.of(ExternalLookupPuzzleType.ANSWER_TEMPLATE_KEY, puzzle.answerTemplate());
+        PuzzleContext context = new PuzzleContext(sessionId, currentUserService.getCurrentUserId(), puzzle.id());
+        PuzzleResult result = puzzleTypes.get(ExternalLookupPuzzleType.NAME)
+                .evaluate(config, submit.answer(), context);
+        if (result != PuzzleResult.SOLVED) {
+            return new Rejected(RejectionReason.INCORRECT_ANSWER, "Incorrect answer");
+        }
+
+        return applyToEngine(sessionId, session, definition, new SubmitAnswer(puzzle.id(), puzzle.solution()));
     }
 
     private ApplyResult applyToEngine(long sessionId, MissionSession session,

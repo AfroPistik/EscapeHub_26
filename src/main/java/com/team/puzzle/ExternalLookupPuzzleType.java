@@ -1,6 +1,8 @@
 package com.team.puzzle;
 
 import com.team.external.ExternalEntity;
+import com.team.external.ExternalResult;
+import com.team.external.SnapshotFirstResolver;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -10,7 +12,10 @@ import org.springframework.stereotype.Component;
 /**
  * Γρίφος με εξωτερικά δεδομένα: ο παίκτης ψάχνει στο Wikidata ή στο Open Library
  * και η απάντησή του ελέγχεται με το αποθηκευμένο snapshot, ώστε η σωστή απάντηση
- * να μένει σταθερή ακόμη κι αν αλλάξει η εξωτερική πηγή.
+ * να μένει σταθερή ακόμη κι αν αλλάξει η εξωτερική πηγή (ADR 004, E5-S6).
+ *
+ * <p>Η σωστή απάντηση δίνεται από τον {@link SnapshotFirstResolver}: πάντα από το snapshot,
+ * χωρίς ζωντανή κλήση. Αν δεν υπάρχει snapshot, είναι σφάλμα δεδομένων.</p>
  *
  * <p>Ρύθμιση (puzzleConfig): {@code "answerTemplate"} (υποχρεωτικό, κείμενο με
  * τουλάχιστον ένα {@code {ιδιότητα}}), π.χ. {@code "{spouse}"} ή
@@ -27,10 +32,10 @@ public class ExternalLookupPuzzleType implements PuzzleType {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z0-9_]+)\\}");
 
-    private final SnapshotProvider snapshots;
+    private final SnapshotFirstResolver resolver;
 
-    public ExternalLookupPuzzleType(SnapshotProvider snapshots) {
-        this.snapshots = snapshots;
+    public ExternalLookupPuzzleType(SnapshotFirstResolver resolver) {
+        this.resolver = resolver;
     }
 
     @Override
@@ -49,11 +54,15 @@ public class ExternalLookupPuzzleType implements PuzzleType {
     }
 
     private String expectedAnswer(String template, String puzzleId) {
-        ExternalEntity entity = snapshots.forPuzzle(puzzleId)
-                .orElseThrow(() -> new IllegalArgumentException("No snapshot for puzzle '" + puzzleId + "'"))
-                .first()
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Snapshot of puzzle '" + puzzleId + "' has no entities"));
+        ExternalResult snapshot;
+        try {
+            snapshot = resolver.resolve(puzzleId).result();
+        } catch (IllegalStateException e) {
+            // Το contract του PuzzleType: σφάλμα δεδομένων = IllegalArgumentException.
+            throw new IllegalArgumentException(e.getMessage(), e);
+        }
+        ExternalEntity entity = snapshot.first().orElseThrow(() -> new IllegalArgumentException(
+                "Snapshot of puzzle '" + puzzleId + "' has no entities"));
         return PLACEHOLDER.matcher(template)
                 .replaceAll(match -> Matcher.quoteReplacement(valueOf(entity, match.group(1), puzzleId)))
                 .strip();

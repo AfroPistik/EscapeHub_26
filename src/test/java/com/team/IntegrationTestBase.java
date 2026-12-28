@@ -30,7 +30,6 @@ public abstract class IntegrationTestBase {
     // ενεργειών χρειάζονται πραγματικά commits.
     @BeforeEach
     void cleanDatabase() {
-        truncateIfExists("journal_entries");
         jdbc.execute("TRUNCATE team_members, teams, users RESTART IDENTITY CASCADE");
     }
 
