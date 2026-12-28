@@ -4,10 +4,12 @@ import com.team.mission.api.Action;
 import com.team.mission.api.Applied;
 import com.team.mission.api.ApplyResult;
 import com.team.mission.api.CombineEvidence;
+import com.team.mission.api.ContributionAccepted;
 import com.team.mission.api.InspectItem;
 import com.team.mission.api.Rejected;
 import com.team.mission.api.StepAccepted;
 import com.team.mission.api.SubmitAnswer;
+import com.team.puzzle.CollaborativeStatus;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,19 +30,30 @@ public class SessionController {
     private final SessionAccessService sessionAccessService;
     private final MissionSessionQueryService queryService;
     private final MissionProgressService progressService;
+    private final CollaborativeStatusService collaborativeStatusService;
 
     public SessionController(SessionAccessService sessionAccessService,
                              MissionSessionQueryService queryService,
-                             MissionProgressService progressService) {
+                             MissionProgressService progressService,
+                             CollaborativeStatusService collaborativeStatusService) {
         this.sessionAccessService = sessionAccessService;
         this.queryService = queryService;
         this.progressService = progressService;
+        this.collaborativeStatusService = collaborativeStatusService;
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<SessionDetailsResponse> details(@PathVariable("id") long sessionId) {
         sessionAccessService.requireMemberAccess(sessionId);
         return ResponseEntity.ok(queryService.getDetails(sessionId));
+    }
+
+    /** Κατάσταση γρίφου συνεργασίας (π.χ. WAITING_FOR_PARTNER) για τον τρέχοντα χρήστη. */
+    @GetMapping("/{id}/collaborative/{puzzleId}")
+    public ResponseEntity<CollaborativeStatus> collaborativeStatus(@PathVariable("id") long sessionId,
+                                                                   @PathVariable String puzzleId) {
+        sessionAccessService.requireMemberAccess(sessionId);
+        return ResponseEntity.ok(collaborativeStatusService.statusOf(sessionId, puzzleId));
     }
 
     @PostMapping("/{id}/answers")
@@ -70,6 +83,8 @@ public class SessionController {
             case Applied applied -> ResponseEntity.ok(queryService.getDetails(sessionId));
             // Σωστό ενδιάμεσο βήμα sequence: 200 με puzzleId, completedSteps, totalSteps.
             case StepAccepted accepted -> ResponseEntity.ok(accepted);
+            // Σωστό κομμάτι συνεργασίας: 200 με την ίδια JSON του GET /collaborative/{puzzleId}.
+            case ContributionAccepted accepted -> ResponseEntity.ok(accepted.status());
             case Rejected rejected -> ResponseEntity.status(statusFor(rejected))
                     .body(ActionRejectedResponse.from(rejected));
         };

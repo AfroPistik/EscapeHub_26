@@ -5,6 +5,7 @@ import com.team.common.error.NotFoundException;
 import com.team.mission.api.Action;
 import com.team.mission.api.Applied;
 import com.team.mission.api.ApplyResult;
+import com.team.mission.api.ContributionAccepted;
 import com.team.mission.api.MissionDefinitionProvider;
 import com.team.mission.api.MissionEngine;
 import com.team.mission.api.MissionState;
@@ -15,6 +16,9 @@ import com.team.mission.api.SubmitAnswer;
 import com.team.mission.model.MissionDefinition;
 import com.team.mission.model.Puzzle;
 import com.team.mission.model.Status;
+import com.team.puzzle.CollaborativeContributionStore;
+import com.team.puzzle.CollaborativePuzzleType;
+import com.team.puzzle.CollaborativeStatus;
 import com.team.puzzle.PuzzleContext;
 import com.team.puzzle.PuzzleResult;
 import com.team.puzzle.PuzzleTypeRegistry;
@@ -31,7 +35,8 @@ import java.util.Optional;
  * Εφαρμόζει μια ενέργεια παίκτη σε μια session: φορτώνει την κατάσταση από τη βάση,
  * καλεί τη μηχανή αποστολής και αποθηκεύει τη νέα κατάσταση μόνο αν η ενέργεια έγινε δεκτή.
  * Όταν η νέα κατάσταση είναι COMPLETED, η session ολοκληρώνεται (status και completedAt).
- * Οι γρίφοι διαδοχής (E6-S3) περνούν πρώτα βήμα-βήμα από τον {@link SequencePuzzleType}.
+ * Οι γρίφοι διαδοχής (E6-S3) περνούν πρώτα βήμα-βήμα από τον {@link SequencePuzzleType} και
+ * οι γρίφοι συνεργασίας (E6-S4) κομμάτι-κομμάτι από τον {@link CollaborativePuzzleType}.
  */
 @Service
 public class MissionProgressService {
@@ -42,6 +47,7 @@ public class MissionProgressService {
     private final MissionSessionCompletionService completionService;
     private final PuzzleTypeRegistry puzzleTypes;
     private final SequenceProgressStore sequenceProgress;
+    private final CollaborativeContributionStore collaborativeContributions;
     private final CurrentUserService currentUserService;
 
     public MissionProgressService(MissionSessionRepository repository,
@@ -50,6 +56,7 @@ public class MissionProgressService {
                                   MissionSessionCompletionService completionService,
                                   PuzzleTypeRegistry puzzleTypes,
                                   SequenceProgressStore sequenceProgress,
+                                  CollaborativeContributionStore collaborativeContributions,
                                   CurrentUserService currentUserService) {
         this.repository = repository;
         this.definitionProvider = definitionProvider;
@@ -57,6 +64,7 @@ public class MissionProgressService {
         this.completionService = completionService;
         this.puzzleTypes = puzzleTypes;
         this.sequenceProgress = sequenceProgress;
+        this.collaborativeContributions = collaborativeContributions;
         this.currentUserService = currentUserService;
     }
 
@@ -68,9 +76,13 @@ public class MissionProgressService {
                 .orElseThrow(() -> new NotFoundException(ErrorCode.NOT_FOUND, "Mission definition not found"));
 
         if (action instanceof SubmitAnswer submit) {
-            Optional<Puzzle> sequence = findSequencePuzzle(definition, submit.puzzleId());
+            Optional<Puzzle> sequence = findPuzzle(definition, submit.puzzleId(), SequencePuzzleType.NAME);
             if (sequence.isPresent()) {
                 return applySequenceStep(sessionId, session, definition, sequence.get(), submit);
+            }
+            Optional<Puzzle> collaborative = findPuzzle(definition, submit.puzzleId(), CollaborativePuzzleType.NAME);
+            if (collaborative.isPresent()) {
+                return applyContribution(sessionId, session, definition, collaborative.get(), submit);
             }
         }
         return applyToEngine(sessionId, session, definition, action);
@@ -100,6 +112,33 @@ public class MissionProgressService {
         };
     }
 
+    private ApplyResult applyContribution(long sessionId, MissionSession session, MissionDefinition definition,
+                                          Puzzle puzzle, SubmitAnswer contribution) {
+        MissionState state = session.toState();
+        // Κλειδωμένος ή ήδη λυμένος γρίφος: η μηχανή δίνει τον σωστό κωδικό και δεν αλλάζει τίποτα.
+        if (!engine.canPerform(definition, state, contribution)) {
+            return engine.apply(definition, state, contribution);
+        }
+
+        Map<String, Object> config = Map.of(CollaborativePuzzleType.SOLUTION_KEY, puzzle.solution());
+        long userId = currentUserService.getCurrentUserId();
+        PuzzleContext context = new PuzzleContext(sessionId, userId, puzzle.id());
+        PuzzleResult result = puzzleTypes.get(CollaborativePuzzleType.NAME)
+                .evaluate(config, contribution.answer(), context);
+
+        return switch (result) {
+            case WRONG -> new Rejected(RejectionReason.INCORRECT_ANSWER, "Wrong piece for this part.");
+            case PENDING -> new ContributionAccepted(CollaborativeStatus.of(
+                    puzzle.id(),
+                    CollaborativePuzzleType.partIdsOf(config),
+                    collaborativeContributions.contributions(sessionId, puzzle.id()),
+                    userId,
+                    false));
+            // Όλα τα κομμάτια από ≥2 χρήστες: η μηχανή εφαρμόζει τους κανόνες σαν να δόθηκε η λύση.
+            case SOLVED -> applyToEngine(sessionId, session, definition, new SubmitAnswer(puzzle.id(), puzzle.solution()));
+        };
+    }
+
     private ApplyResult applyToEngine(long sessionId, MissionSession session,
                                       MissionDefinition definition, Action action) {
         ApplyResult result = engine.apply(definition, session.toState(), action);
@@ -114,11 +153,10 @@ public class MissionProgressService {
         return result;
     }
 
-    private Optional<Puzzle> findSequencePuzzle(MissionDefinition definition, String puzzleId) {
+    private Optional<Puzzle> findPuzzle(MissionDefinition definition, String puzzleId, String type) {
         return definition.puzzles().stream()
                 .filter(p -> p.id().equals(puzzleId))
-                .filter(p -> SequencePuzzleType.NAME.equalsIgnoreCase(p.puzzleType()))
+                .filter(p -> type.equalsIgnoreCase(p.puzzleType()))
                 .findFirst();
     }
 }
-

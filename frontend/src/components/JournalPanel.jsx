@@ -1,31 +1,164 @@
-// T3: πάνελ ημερολογίου. Δείχνει τις καταχωρήσεις με τη σειρά που τις επιστρέφει το
-// GET /api/sessions/{id}/journal (κατά χρόνο προσθήκης), χωρίς δεύτερη ταξινόμηση.
-const formatTime = iso =>
-  new Date(iso).toLocaleString('el-GR', { dateStyle: 'short', timeStyle: 'short' })
+import { useEffect, useRef, useState } from 'react'
 
-export default function JournalPanel({ entries, usernames, loading, error, onRefresh }) {
-  return (
-    <section aria-labelledby="journal-title">
-      <h2 id="journal-title">Ημερολόγιο ({entries.length})</h2>
-      <button type="button" onClick={onRefresh} disabled={loading}>Ανανέωση</button>
+function formatTimestamp(value) {
+    if (!value) return ''
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return String(value)
+    return date.toLocaleString('el-GR')
+}
 
-      {error && <p role="alert">{error}</p>}
-      {loading && <p>Φόρτωση ημερολογίου...</p>}
+// T3: UI πάνελ ημερολογίου — εμφανίζει τις καταχωρήσεις χωρίς δεύτερη ταξινόμηση.
+export default function JournalPanel({
+                                         entries,
+                                         usernames,
+                                         evidenceTitles = {},
+                                         loading,
+                                         error,
+                                         onRefresh,
+                                         onCombine,
+                                         combining = false,
+                                     }) {
+    const [firstId, setFirstId] = useState('')
+    const [secondId, setSecondId] = useState('')
+    const [combineError, setCombineError] = useState('')
+    const [combineStatus, setCombineStatus] = useState('')
 
-      {!loading && !error && entries.length === 0 && (
-        <p>Το ημερολόγιο είναι κενό. Πρόσθεσε ένα στοιχείο από τη λίστα.</p>
-      )}
+    const mountedRef = useRef(true)
+    useEffect(() => {
+        mountedRef.current = true
+        return () => {
+            mountedRef.current = false
+        }
+    }, [])
 
-      {entries.length > 0 && (
-        <ol>
-          {entries.map(e => (
-            <li key={e.id}>
-              <strong>{e.evidenceId}</strong> — προστέθηκε από{' '}
-              {usernames[e.addedByUserId] || 'άγνωστο μέλος'}, {formatTime(e.createdAt)}
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
-  )
+    function handleFirstChange(e) {
+        const nextValue = e.target.value
+        setFirstId(nextValue)
+        setCombineError('')
+        setCombineStatus('')
+        if (nextValue && nextValue === secondId) {
+            setSecondId('')
+        }
+    }
+
+    function handleSecondChange(e) {
+        setSecondId(e.target.value)
+        setCombineError('')
+        setCombineStatus('')
+    }
+
+    async function handleCombineSubmit(e) {
+        e.preventDefault()
+        setCombineError('')
+        setCombineStatus('')
+
+        if (!onCombine) return
+        if (!firstId || !secondId) {
+            setCombineError('Επίλεξε δύο στοιχεία για σύνδεση.')
+            return
+        }
+        if (firstId === secondId) {
+            setCombineError('Επίλεξε δύο διαφορετικά στοιχεία.')
+            return
+        }
+
+        try {
+            const statusText = await onCombine([firstId, secondId])
+            if (!mountedRef.current) return
+            setCombineStatus(statusText || 'Ο συνδυασμός ολοκληρώθηκε.')
+            setFirstId('')
+            setSecondId('')
+        } catch (err) {
+            if (!mountedRef.current) return
+            setCombineError(err?.message || 'Κάτι πήγε στραβά. Δοκίμασε ξανά.')
+        }
+    }
+
+    const showInitialLoading = loading && entries.length === 0
+
+    return (
+        <section aria-labelledby="journal-title">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                <h2 id="journal-title">Ημερολόγιο ({entries.length})</h2>
+                <button type="button" onClick={onRefresh} disabled={loading || combining}>
+                    {loading ? 'Ανανέωση...' : 'Ανανέωση'}
+                </button>
+            </div>
+
+            {showInitialLoading && <p>Φόρτωση ημερολογίου...</p>}
+            {error && <p role="alert">{error}</p>}
+            {!showInitialLoading && entries.length === 0 && <p>Το ημερολόγιο είναι κενό.</p>}
+
+            {entries.length > 0 && (
+                <ol>
+                    {entries.map(entry => {
+                        const title = evidenceTitles[entry.evidenceId] || entry.evidenceId
+                        const memberName = usernames[entry.addedByUserId] || 'άγνωστο μέλος'
+                        const timeLabel = formatTimestamp(entry.createdAt)
+                        return (
+                            <li key={entry.id ?? entry.evidenceId}>
+                                <strong>{title}</strong>
+                                {' — '}
+                                <span>{memberName}</span>
+                                {timeLabel && (
+                                    <>
+                                        {' · '}
+                                        <time dateTime={entry.createdAt}>{timeLabel}</time>
+                                    </>
+                                )}
+                            </li>
+                        )
+                    })}
+                </ol>
+            )}
+
+            {onCombine && (
+                <form onSubmit={handleCombineSubmit} style={{ marginTop: 12 }}>
+                    <h3>Σύνδεση στοιχείων</h3>
+                    <label htmlFor="journal-combine-first">Πρώτο στοιχείο</label>{' '}
+                    <select
+                        id="journal-combine-first"
+                        value={firstId}
+                        onChange={handleFirstChange}
+                        disabled={combining || entries.length < 2}
+                    >
+                        <option value="">-- Επιλογή --</option>
+                        {entries.map(entry => (
+                            <option key={`first-${entry.id ?? entry.evidenceId}`} value={entry.evidenceId}>
+                                {evidenceTitles[entry.evidenceId] || entry.evidenceId}
+                            </option>
+                        ))}
+                    </select>
+
+                    <label htmlFor="journal-combine-second" style={{ marginLeft: 8 }}>
+                        Δεύτερο στοιχείο
+                    </label>{' '}
+                    <select
+                        id="journal-combine-second"
+                        value={secondId}
+                        onChange={handleSecondChange}
+                        disabled={combining || entries.length < 2}
+                    >
+                        <option value="">-- Επιλογή --</option>
+                        {entries.map(entry => (
+                            <option
+                                key={`second-${entry.id ?? entry.evidenceId}`}
+                                value={entry.evidenceId}
+                                disabled={entry.evidenceId === firstId}
+                            >
+                                {evidenceTitles[entry.evidenceId] || entry.evidenceId}
+                            </option>
+                        ))}
+                    </select>
+
+                    <button type="submit" disabled={combining || entries.length < 2} style={{ marginLeft: 8 }}>
+                        {combining ? 'Σύνδεση...' : 'Σύνδεση'}
+                    </button>
+
+                    {combineError && <p role="alert">{combineError}</p>}
+                    {combineStatus && <p role="status">{combineStatus}</p>}
+                </form>
+            )}
+        </section>
+    )
 }
