@@ -10,6 +10,7 @@
 
 ### Άλλαξαν
 - Οι απαντήσεις των γρίφων `external-lookup` κρίνονται από το snapshot μέσω του `SnapshotFirstResolver`, οπότε αλλαγή της live απάντησης δεν αλλάζει τη σωστή απάντηση (E5-S6).
+- Το Dockerfile χτίζει πρώτα το frontend (Node) και το αντιγράφει στο `classpath:/static/` του Spring Boot. Η έκδοση και το commit που φαίνονται στο footer δίνονται ως build args (`APP_VERSION`, `COMMIT_HASH`): το workflow δημοσίευσης τα βάζει αυτόματα, ενώ για τοπικό build γράφεις `docker build --build-arg APP_VERSION=local --build-arg COMMIT_HASH=<hash> -t ghcr.io/afropistik/escapehub_26:latest .`
 - Frontend: ασφαλής χειρισμός 401/403 στην οθόνη αποστολής (επιστροφή στη διαδρομή με query και hash μετά το login, άδειασμα της οθόνης σε `NOT_A_MEMBER`, συγχρονισμός με τον server σε `EVIDENCE_LOCKED` / `STAGE_LOCKED`), φιλτράρισμα περιεχομένου που δεν έχει αποκαλυφθεί πριν μπει στο state και αυτόματος έλεγχος για μυστικά και αποθήκευση στον browser (E10, E15, #247).
 
 ## [0.2.0] - 2026-12-19
