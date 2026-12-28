@@ -134,6 +134,24 @@ class JsonMissionDefinitionProviderTest {
     }
 
     @Test
+    void externalLookupPuzzlesKeepTheirAnswerTemplate() {
+        MissionDefinition villa = providerFrom(JsonMissionDefinitionProvider.DEFAULT_LOCATION)
+                .findById("villa-diodati").orElseThrow();
+
+        // Το answerTemplate περνά από το JSON στο Puzzle. Χωρίς αυτό, ο MissionProgressService δεν θα
+        // αναγνώριζε τους γρίφους external-lookup και θα τους έστελνε σιωπηλά στη μηχανή.
+        assertEquals("{spouse}", puzzle(villa, "villa-diodati-lookup-1816").answerTemplate());
+        assertEquals("{author} {firstPublishYear}", puzzle(villa, "book-prometheus").answerTemplate());
+        assertEquals("{spouse}", puzzle(villa, "portrait-spouse").answerTemplate());
+        assertEquals(3, villa.puzzles().stream()
+                .filter(p -> JsonMissionDefinitionProvider.EXTERNAL_LOOKUP.equals(p.puzzleType()))
+                .count());
+        assertTrue(villa.puzzles().stream()
+                .filter(p -> JsonMissionDefinitionProvider.EXTERNAL_LOOKUP.equals(p.puzzleType()))
+                .allMatch(p -> p.answerTemplate() != null && !p.answerTemplate().isBlank()));
+    }
+
+    @Test
     void externalLookupWithoutTemplateStopsLoading() {
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> testFolder("lookup-no-template"));
 
