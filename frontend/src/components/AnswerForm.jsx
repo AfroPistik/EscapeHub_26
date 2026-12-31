@@ -46,6 +46,6 @@ export default function AnswerForm({ onSubmit, disabled = false, selectedPuzzleI
         <div>
           <label htmlFor="puzzle-id">Κωδικός γρίφου</label>{' '}
           <input id="puzzle-id" value={puzzleId} onChange={e => setPuzzleId(e.target.value)} disabled={busy || disabled} />
-        </div>
+        </diω>
         <div>
           <label htmlFor="puzzle-answer">Απάντηση</label>{' '}
