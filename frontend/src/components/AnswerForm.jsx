@@ -49,3 +49,12 @@ export default function AnswerForm({ onSubmit, disabled = false, selectedPuzzleI
         </div>
         <div>
           <label htmlFor="puzzle-answer">Απάντηση</label>{' '}
+          <input id="puzzle-answer" value={answer} onChange={e => setAnswer(e.target.value)} disabled={busy || disabled} />
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {success && <p role="status">{success}</p>}
+        <button type="submit" disabled={busy || disabled}>{busy ? 'Έλεγχος...' : 'Υποβολή'}</button>
+      </form>
+    </section>
+  )
+}
