@@ -115,7 +115,7 @@ class JsonMissionDefinitionProviderTest {
                 .findById("villa-diodati").orElseThrow();
 
         assertEquals(4, villa.stages().size());
-        assertEquals(4, villa.puzzles().size());
+        assertEquals(6, villa.puzzles().size());
         assertEquals(4, villa.rules().size());
         assertEquals(Set.of("stage-letter", "stage-book", "stage-portrait"), villa.initialUnlockedStageIds());
         assertTrue(villa.rules().contains(
@@ -127,7 +127,7 @@ class JsonMissionDefinitionProviderTest {
         MissionDefinition villa = providerFrom(JsonMissionDefinitionProvider.DEFAULT_LOCATION)
                 .findById("villa-diodati").orElseThrow();
 
-        assertEquals("Percy Bysshe Shelley", puzzle(villa, "villa-diodati-lookup-1816").solution());
+        assertEquals("Cologny 1816", puzzle(villa, "villa-diodati-lookup-1816").solution());
         assertEquals("Mary Shelley 1818", puzzle(villa, "book-prometheus").solution());
         assertEquals("Percy Bysshe Shelley", puzzle(villa, "portrait-spouse").solution());
         assertTrue(villa.puzzles().stream().allMatch(p -> p.solution() != null && !p.solution().isBlank()));
@@ -140,7 +140,7 @@ class JsonMissionDefinitionProviderTest {
 
         // Το answerTemplate περνά από το JSON στο Puzzle. Χωρίς αυτό, ο MissionProgressService δεν θα
         // αναγνώριζε τους γρίφους external-lookup και θα τους έστελνε σιωπηλά στη μηχανή.
-        assertEquals("{spouse}", puzzle(villa, "villa-diodati-lookup-1816").answerTemplate());
+        assertEquals("{meetingPlace} {meetingYear}", puzzle(villa, "villa-diodati-lookup-1816").answerTemplate());
         assertEquals("{author} {firstPublishYear}", puzzle(villa, "book-prometheus").answerTemplate());
         assertEquals("{spouse}", puzzle(villa, "portrait-spouse").answerTemplate());
         assertEquals(3, villa.puzzles().stream()

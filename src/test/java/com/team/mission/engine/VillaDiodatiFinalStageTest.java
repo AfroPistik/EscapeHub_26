@@ -64,7 +64,7 @@ class VillaDiodatiFinalStageTest {
     }
 
     @Test
-    void combiningAfterAutomaticUnlockIsRejectedAsAlreadyUnlocked() {
+    void combiningAfterCompletionIsRejectedAsNotActive() {
         MissionState state = engine.initialState(definition);
         for (String puzzleId : ROUTE_PUZZLES) {
             state = solve(engine, definition, state, puzzleId);
@@ -73,6 +73,6 @@ class VillaDiodatiFinalStageTest {
         var result = engine.apply(definition, state, combineAll);
 
         assertThat(result).isInstanceOf(Rejected.class);
-        assertThat(((Rejected) result).code()).isEqualTo(RejectionReason.STAGE_ALREADY_UNLOCKED);
+        assertThat(((Rejected) result).code()).isEqualTo(RejectionReason.MISSION_NOT_ACTIVE);
     }
 }
