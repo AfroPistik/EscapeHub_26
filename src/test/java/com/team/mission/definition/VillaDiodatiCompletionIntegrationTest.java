@@ -20,8 +20,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Η πραγματική αποστολή villa-diodati παίζεται μέχρι το τέλος μόνο μέσα από τα endpoints (E9).
- * Η αποστολή ολοκληρώνεται τη στιγμή που ξεκλειδώνει το final-archive, και η ολοκλήρωση
- * αποθηκεύεται: status, πρόοδος 100%, χρόνος, 409 σε νέες ενέργειες και 404 στην ενεργή session.
+ * Η αποστολή ολοκληρώνεται όταν λυθούν και οι γρίφοι του final-archive (χρειάζονται 2 παίκτες),
+ * και η ολοκλήρωση αποθηκεύεται: status, πρόοδος 100%, χρόνος, 409 σε νέες ενέργειες
+ * και 404 στην ενεργή session.
  */
 class VillaDiodatiCompletionIntegrationTest extends IntegrationTestBase {
 
@@ -31,6 +32,7 @@ class VillaDiodatiCompletionIntegrationTest extends IntegrationTestBase {
     private JdbcTemplate jdbcTemplate;
 
     private MockHttpSession alice;
+    private MockHttpSession bob;
     private Number teamId;
 
     @AfterEach
@@ -38,11 +40,15 @@ class VillaDiodatiCompletionIntegrationTest extends IntegrationTestBase {
         jdbcTemplate.execute("TRUNCATE team_members, teams, users RESTART IDENTITY CASCADE");
     }
 
-    /** Η alice φτιάχνει ομάδα και ξεκινά τη villa-diodati από το πραγματικό endpoint. */
+    /** Η alice φτιάχνει ομάδα, ο bob μπαίνει σε αυτήν και ξεκινά η villa-diodati. */
     private String startSession() throws Exception {
         registerUser("alice@example.com", "alice", "password123");
+        registerUser("bob@example.com", "bob", "password123");
         alice = login("alice@example.com", "password123");
-        teamId = field(createTeam(alice, "Alpha Team"), "$.id");
+        bob = login("bob@example.com", "password123");
+        String team = createTeam(alice, "Alpha Team");
+        teamId = field(team, "$.id");
+        joinTeam(bob, field(team, "$.inviteCode"));
         String response = mvc.perform(post("/api/missions/" + MISSION + "/start").session(alice)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"teamId\": " + teamId + "}"))
                 .andExpect(status().isCreated())
@@ -51,10 +57,18 @@ class VillaDiodatiCompletionIntegrationTest extends IntegrationTestBase {
         return "/api/sessions/" + sessionId;
     }
 
-    private ResultActions answer(String url, String puzzleId, String value) throws Exception {
-        return mvc.perform(post(url + "/answers").session(alice)
+    private ResultActions answer(MockHttpSession who, String url, String puzzleId, String value) throws Exception {
+        return mvc.perform(post(url + "/answers").session(who)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"puzzleId\": \"" + puzzleId + "\", \"answer\": \"" + value + "\"}"));
+    }
+
+    /** Λύνει τους γρίφους των τριών διαδρομών, ώστε να ξεκλειδώσει το final-archive. */
+    private void solveRoutes(String url) throws Exception {
+        answer(alice, url, "villa-diodati-lookup-1816", "Cologny 1816").andExpect(status().isOk());
+        answer(alice, url, "book-prometheus", "Mary Shelley 1818").andExpect(status().isOk());
+        answer(alice, url, "portrait-identify", "Mary Shelley").andExpect(status().isOk());
+        answer(alice, url, "portrait-spouse", "Percy Bysshe Shelley").andExpect(status().isOk());
     }
 
     @Test
@@ -66,10 +80,12 @@ class VillaDiodatiCompletionIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
 
-        answer(url, "villa-diodati-lookup-1816", "Percy Bysshe Shelley").andExpect(status().isOk());
-        answer(url, "book-prometheus", "Mary Shelley 1818").andExpect(status().isOk());
-        answer(url, "portrait-identify", "Mary Shelley").andExpect(status().isOk());
-        answer(url, "portrait-spouse", "Percy Bysshe Shelley")
+        solveRoutes(url);
+        for (String step : new String[] {"CANDLESTICK", "DIARY", "MUSIC_BOX", "HIDDEN_DRAWER"}) {
+            answer(alice, url, "puzzle-seq-library-objects", step).andExpect(status().isOk());
+        }
+        answer(alice, url, "puzzle-collab-cipher-lock", "PART_A:1816").andExpect(status().isOk());
+        answer(bob, url, "puzzle-collab-cipher-lock", "PART_B:MS")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.progressPercent").value(100));
@@ -87,7 +103,7 @@ class VillaDiodatiCompletionIntegrationTest extends IntegrationTestBase {
         assertTrue(completedAt.isAfter(startedAt), "completedAt must be after startedAt");
 
         // Νέα ενέργεια σε ολοκληρωμένη session: 409.
-        answer(url, "portrait-spouse", "Percy Bysshe Shelley").andExpect(status().isConflict());
+        answer(alice, url, "portrait-spouse", "Percy Bysshe Shelley").andExpect(status().isConflict());
         mvc.perform(post(url + "/inspect").session(alice)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"itemId\": \"book\"}"))
                 .andExpect(status().isConflict());
@@ -98,14 +114,10 @@ class VillaDiodatiCompletionIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void sessionStaysActiveUntilTheFinalArchiveUnlocks() throws Exception {
+    void sessionStaysActiveWhileTheFinalArchivePuzzlesAreUnsolved() throws Exception {
         String url = startSession();
 
-        answer(url, "villa-diodati-lookup-1816", "Percy Bysshe Shelley").andExpect(status().isOk());
-        answer(url, "book-prometheus", "Mary Shelley 1818").andExpect(status().isOk());
-        answer(url, "portrait-identify", "Mary Shelley")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("ACTIVE"));
+        solveRoutes(url);
 
         mvc.perform(get(url).session(alice))
                 .andExpect(status().isOk())
