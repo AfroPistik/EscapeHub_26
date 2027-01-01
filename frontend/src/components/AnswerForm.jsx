@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react'
 
+// Το 200 του /answers σημαίνει και «σωστό ενδιάμεσο βήμα», όχι μόνο λυμένο γρίφο.
+function successMessage(result) {
+  if (result?.totalSteps) return `Σωστό βήμα ${result.completedSteps}/${result.totalSteps}.`
+  if (result?.state === 'WAITING_FOR_PARTNER') return 'Το κομμάτι καταχωρήθηκε. Περιμένουμε συνεργάτη.'
+  return 'Σωστή απάντηση!'
+}
+
 // T2: φόρμα απάντησης γρίφου. Τα σφάλματα API εμφανίζονται ως φιλικά μηνύματα (T4).
 export default function AnswerForm({ onSubmit, disabled = false, selectedPuzzleId = '' }) {
   const [puzzleId, setPuzzleId] = useState(selectedPuzzleId)
@@ -22,8 +29,8 @@ export default function AnswerForm({ onSubmit, disabled = false, selectedPuzzleI
     }
     setBusy(true)
     try {
-      await onSubmit(puzzleId.trim(), answer.trim())
-      setSuccess('Σωστή απάντηση!')
+      const result = await onSubmit(puzzleId.trim(), answer.trim())
+      setSuccess(successMessage(result))
       setAnswer('')
     } catch (err) {
       setError(err?.message || 'Κάτι πήγε στραβά. Δοκίμασε ξανά.')

@@ -227,8 +227,9 @@ function MissionScreen({ id }) {
   }
 
   const submitAnswer = async (puzzleId, answer) => {
+    let result
     try {
-      await sessionsApi.submitAnswer(id, puzzleId, answer)
+      result = await sessionsApi.submitAnswer(id, puzzleId, answer)
     } catch (err) {
       // Το σφάλμα το δείχνει η φόρμα. Αν όμως ήταν κλείδωμα, φέρνουμε την οθόνη στην κατάσταση του server.
       if (!denyIfNotMember(err) && LOCKED_CODES.includes(err.code)) await resync()
@@ -244,6 +245,7 @@ function MissionScreen({ id }) {
         setActionError(`Η απάντηση καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
       }
     }
+    return result
   }
 
   const closeEvidence = evidenceId => {
@@ -335,6 +337,7 @@ function MissionScreen({ id }) {
         onOpen={openEvidence}
         onClose={closeEvidence}
       />
+
       <AnswerForm onSubmit={submitAnswer} disabled={completed} selectedPuzzleId={selectedPuzzleId} />
       <JournalPanel
         entries={entries}
