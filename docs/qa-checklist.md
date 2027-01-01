@@ -40,7 +40,7 @@
 | 2.3 | Login με email που δεν υπάρχει | 401 (INVALID_CREDENTIALS), ίδιο μήνυμα με το 2.2 | ✅ | |
 | 2.4 | Login ως A με σωστά στοιχεία | 200, στοιχεία χρήστη, δημιουργείται session cookie | ✅ | |
 | 2.5 | `GET /api/auth/me` ως A | 200, στοιχεία του A | ✅ | |
-| 2.5b | `GET /api/users/me` ως A (δεύτερο path) | 200, στοιχεία του A | ✅ | Υπάρχουν προσωρινά δύο paths (issue #50) |
+| 2.5b | `GET /api/users/me` ως A (δεύτερο path) | 200, στοιχεία του A | ✅ | Υπάρχουν προσωρινά δύο paths (issue #50). Ενημέρωση: από το #228 κύριο είναι το `/api/users/me` και το `/api/auth/me` είναι deprecated |
 | 2.6 | `POST /api/auth/logout` | 204 | ✅ | |
 | 2.7 | `GET /api/auth/me` μετά το logout | 401 | ✅ | |
 
@@ -120,6 +120,8 @@
 | 7.0 | Η αποχώρηση υλοποιείται ως `DELETE /api/teams/{id}/members/me`, ενώ το openapi ορίζει `POST /api/teams/{id}/leave` | #NN |
 | 4.1, 5.5 | Μικρά: `createdAt: null` στην απάντηση του join. Διαφορετικό `code` για τον μη μέλος (`NOT_A_MEMBER` στο `GET /api/teams/{id}`, `FORBIDDEN` στο `/members` και στο leave) | #NN |
 | - | Το openapi δεν περιέχει τα `/api/teams/mine`, `/api/teams/{id}/members` και `/api/users/me` που υπάρχουν στον κώδικα | #NN |
+
+**Ενημέρωση (#228):** οι αποκλίσεις ανάμεσα στο openapi και στον κώδικα (3.6, 7.0 και η τελευταία γραμμή) διορθώθηκαν στο `docs/openapi.yaml`, και το `OpenApiSyncIntegrationTest` ελέγχει πλέον ότι τα δύο μένουν ίδια. Τα αποτελέσματα του πίνακα είναι του QA της 2026-11-26 και δεν άλλαξαν.
 
 ## Σύνοψη
 
