@@ -52,6 +52,14 @@
       "sourceType": "wikidata",
       "externalQueryKey": "portrait-spouse",
       "content": "Το πρόσωπο του πορτρέτου είναι η Mary Shelley και σύζυγός της ο Percy Bysshe Shelley."
+    },
+    {
+      "id": "evidence-crypt",
+      "title": "Η κρύπτη",
+      "initiallyRevealed": false,
+      "sourceType": "document",
+      "externalQueryKey": null,
+      "content": "Η κρύπτη άνοιξε. Μέσα βρίσκονται χειρόγραφες σελίδες: η αρχή της ιστορίας που θα γινόταν το «Frankenstein»."
     }
   ],
   "stages": [
@@ -169,6 +177,12 @@
         "person",
         "book"
       ]
+    },
+    {
+      "type": "REVEAL_WHEN",
+      "id": "rule-reveal-crypt",
+      "targetEvidenceId": "evidence-crypt",
+      "conditionPuzzleId": "puzzle-collab-cipher-lock"
     }
   ],
   "initialUnlockedStageIds": [

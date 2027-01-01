@@ -17,8 +17,8 @@ public record MissionContentView(List<StageContent> stages, List<EvidenceContent
      * Ένας γρίφος της διαδρομής. Αν είναι {@code locked} (έχει προαπαιτούμενο που δεν λύθηκε),
      * η περιγραφή είναι null και τα ids των προαπαιτούμενων που λείπουν είναι στο {@code missingPrerequisiteIds}.
      */
-    public record PuzzleContent(String puzzleId, String description, boolean solved, boolean locked,
-                                List<String> missingPrerequisiteIds) { }
+    public record PuzzleContent(String puzzleId, String puzzleType, String description, boolean solved,
+                                boolean locked, List<String> missingPrerequisiteIds) { }
 
     /** Ένα αποκαλυμμένο στοιχείο με το περιεχόμενό του. */
     public record EvidenceContent(String evidenceId, String title, String content) { }

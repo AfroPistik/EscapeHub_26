@@ -116,7 +116,7 @@ class JsonMissionDefinitionProviderTest {
 
         assertEquals(4, villa.stages().size());
         assertEquals(6, villa.puzzles().size());
-        assertEquals(4, villa.rules().size());
+        assertEquals(5, villa.rules().size());
         assertEquals(Set.of("stage-letter", "stage-book", "stage-portrait"), villa.initialUnlockedStageIds());
         assertTrue(villa.rules().contains(
                 new RequiresAll("r-final-archive", "final-archive", Set.of("geneva-1816", "person", "book"))));
