@@ -81,7 +81,8 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
-    // Τα δύο paths ισχύουν προσωρινά, μέχρι να αποφασίσει η ομάδα (issue #50 vs openapi.yaml)
+    // Κύριο path: /users/me (το χρησιμοποιεί το frontend). Το /auth/me είναι deprecated alias με την ίδια απάντηση
+    // και αφαιρείται μετά το v1.0.0 (απόφαση στο #228 για το #50).
     @GetMapping({"/auth/me", "/users/me"})
     public UserResponse me(Authentication authentication) {
         User user = userRepository.findByEmailIgnoreCase(authentication.getName())
