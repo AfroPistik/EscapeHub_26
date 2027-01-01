@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.ResultActions;
+import static org.hamcrest.Matchers.hasItem;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -54,6 +55,7 @@ class VillaDiodatiCompletionIntegrationTest extends IntegrationTestBase {
         }
         answer(alice, "puzzle-collab-cipher-lock", "PART_A:1816");
         answer(bob, "puzzle-collab-cipher-lock", "PART_B:MS")
+                .andExpect(jsonPath("$.revealedEvidenceIds", hasItem("evidence-crypt")))
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.progressPercent").value(100))
                 .andExpect(jsonPath("$.completedAt").isNotEmpty());

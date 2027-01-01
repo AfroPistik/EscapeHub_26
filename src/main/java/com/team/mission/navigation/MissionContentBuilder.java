@@ -61,6 +61,7 @@ public class MissionContentBuilder {
                 .sorted()
                 .toList();
         boolean locked = !solved && !missing.isEmpty();
-        return new PuzzleContent(puzzle.id(), locked ? null : puzzle.description(), solved, locked, missing);
+        return new PuzzleContent(puzzle.id(), puzzle.puzzleType(),
+                locked ? null : puzzle.description(), solved, locked, missing);
     }
 }
