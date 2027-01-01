@@ -79,6 +79,7 @@ class MissionContentBuilderTest {
         assertThat(second.locked()).isTrue();
         assertThat(second.description()).isNull();
         assertThat(second.missingPrerequisiteIds()).containsExactly("p-first");
+        assertThat(second.puzzleType()).isEqualTo("TEXT_ANSWER");
     }
 
     @Test

@@ -1,3 +1,5 @@
+import ProgressBar from './ProgressBar'
+
 // T1: διαδρομές, πρόοδος και στοιχεία της αποστολής.
 export default function RoutesPanel({
   routes, routesError, session, inJournalIds, onAddToJournal, addingId, readOnly = false,
@@ -8,10 +10,7 @@ export default function RoutesPanel({
     <section aria-labelledby="routes-title">
       <h2 id="routes-title">Πρόοδος και διαδρομές</h2>
 
-      <p>
-        Πρόοδος: <strong>{percent == null ? '—' : `${percent}%`}</strong>{' '}
-        {percent != null && <progress value={percent} max="100" aria-label="Πρόοδος αποστολής" />}
-      </p>
+      <ProgressBar percent={percent} />
 
       <h3>Διαδρομές</h3>
       {routesError ? (

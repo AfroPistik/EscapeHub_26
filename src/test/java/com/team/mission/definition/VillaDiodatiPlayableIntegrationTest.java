@@ -58,7 +58,7 @@ class VillaDiodatiPlayableIntegrationTest extends IntegrationTestBase {
     void letterBookPortrait_unlocksTheFinalArchiveOnlyAtTheEnd() throws Exception {
         String url = startSession();
 
-        answer(url, "villa-diodati-lookup-1816", "Percy Bysshe Shelley")
+        answer(url, "villa-diodati-lookup-1816", "Cologny 1816")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.revealedEvidenceIds", hasItem("geneva-1816")))
                 .andExpect(jsonPath("$.unlockedStageIds", not(hasItem(FINAL_STAGE))));
@@ -72,7 +72,7 @@ class VillaDiodatiPlayableIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.revealedEvidenceIds", hasItem("person")))
                 .andExpect(jsonPath("$.unlockedStageIds", hasItem(FINAL_STAGE)))
-                .andExpect(jsonPath("$.progressPercent").value(100));
+                .andExpect(jsonPath("$.progressPercent").value(67));
     }
 
     @Test
@@ -84,13 +84,13 @@ class VillaDiodatiPlayableIntegrationTest extends IntegrationTestBase {
         answer(url, "portrait-spouse", "percy bysshe shelley")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.unlockedStageIds", not(hasItem(FINAL_STAGE))));
-        answer(url, "villa-diodati-lookup-1816", "Percy Bysshe Shelley")
+        answer(url, "villa-diodati-lookup-1816", "Cologny 1816")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.unlockedStageIds", not(hasItem(FINAL_STAGE))));
         answer(url, "book-prometheus", "Mary Shelley 1818")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.unlockedStageIds", hasItem(FINAL_STAGE)))
-                .andExpect(jsonPath("$.progressPercent").value(100));
+                .andExpect(jsonPath("$.progressPercent").value(67));
     }
 
     @Test

@@ -37,8 +37,10 @@ import java.util.Set;
  * συνδυασμό στοιχείων και απορρίπτεται αν δεν ξεκλειδώνει κάτι νέο.</p>
  *
  * <p>Περιορισμοί: το {@link Evidence} δεν δηλώνει στάδιο, οπότε το {@link InspectItem}
- * ελέγχει μόνο τα {@link RevealWhen} (έλεγχος σταδίου στο E10-S1). Η μετάβαση σε COMPLETED
- * δεν υλοποιείται εδώ (E9-S1): η μηχανή απλώς απορρίπτει ενέργειες όταν η αποστολή δεν είναι ACTIVE.</p>
+ * ελέγχει μόνο τα {@link RevealWhen} (έλεγχος σταδίου στο E10-S1).</p>
+ *
+ * <p>Ολοκλήρωση: η αποστολή γίνεται COMPLETED όταν κάθε τελικό στάδιο είναι ξεκλείδωτο και
+ * έχουν λυθεί όλοι οι γρίφοι του. Ενέργειες σε μη ACTIVE αποστολή απορρίπτονται.</p>
  */
 @Component
 public class StandardMissionEngine implements MissionEngine {
@@ -125,10 +127,10 @@ public class StandardMissionEngine implements MissionEngine {
         if (state.revealedEvidenceIds().contains(evidenceId)) {
             return reject(RejectionReason.ALREADY_REVEALED, "Evidence is already revealed: " + evidenceId);
         }
-         boolean isRevealed = RevealedEvidenceFilter.isRevealConditionMet(definition, state, evidenceId);
+        boolean isRevealed = RevealedEvidenceFilter.isRevealConditionMet(definition, state, evidenceId);
         if (!isRevealed) {
             return reject(RejectionReason.EVIDENCE_LOCKED, "Evidence is locked: " + evidenceId);
-        
+
         }
         return Optional.empty();
     }
@@ -168,7 +170,7 @@ public class StandardMissionEngine implements MissionEngine {
         Set<String> unlocked = new HashSet<>(state.unlockedStageIds());
         applyRevealRules(definition, solved, revealed);
         applyUnlockRules(definition, revealed, unlocked);
-        return new Applied(newState(revealed, unlocked, solved, state.status()));
+        return new Applied(newState(revealed, unlocked, solved, statusAfter(definition, unlocked, solved)));
     }
 
     private ApplyResult inspectItem(MissionDefinition definition, MissionState state, InspectItem action) {
@@ -176,7 +178,8 @@ public class StandardMissionEngine implements MissionEngine {
         revealed.add(action.itemId());
         Set<String> unlocked = new HashSet<>(state.unlockedStageIds());
         applyUnlockRules(definition, revealed, unlocked);
-        return new Applied(newState(revealed, unlocked, state.solvedPuzzleIds(), state.status()));
+        return new Applied(newState(revealed, unlocked, state.solvedPuzzleIds(),
+                statusAfter(definition, unlocked, state.solvedPuzzleIds())));
     }
 
     private ApplyResult combineEvidence(MissionDefinition definition, MissionState state, CombineEvidence action) {
@@ -185,7 +188,8 @@ public class StandardMissionEngine implements MissionEngine {
             unlocked.add(rule.targetStageId());
         }
         return new Applied(newState(
-                state.revealedEvidenceIds(), unlocked, state.solvedPuzzleIds(), state.status()));
+                state.revealedEvidenceIds(), unlocked, state.solvedPuzzleIds(),
+                statusAfter(definition, unlocked, state.solvedPuzzleIds())));
     }
 
     // ---------- Κανόνες και βοηθητικά ----------
@@ -216,6 +220,25 @@ public class StandardMissionEngine implements MissionEngine {
                 .filter(rule -> !rule.requiredEvidenceIds().isEmpty()
                         && selected.containsAll(rule.requiredEvidenceIds()))
                 .toList();
+    }
+
+    /** COMPLETED όταν κάθε τελικό στάδιο είναι ξεκλείδωτο και έχουν λυθεί όλοι οι γρίφοι του. */
+    private Status statusAfter(MissionDefinition definition, Set<String> unlocked, Set<String> solved) {
+        Set<String> finalStageIds = definition.rules().stream()
+                .filter(RequiresAll.class::isInstance)
+                .map(rule -> ((RequiresAll) rule).targetStageId())
+                .filter(id -> !definition.initialUnlockedStageIds().contains(id))
+                .collect(java.util.stream.Collectors.toSet());
+
+        boolean puzzlesSolved = definition.stages().stream()
+                .filter(stage -> finalStageIds.contains(stage.id()))
+                .allMatch(stage -> solved.containsAll(stage.requiredPuzzleIds()));
+
+        boolean completed = !finalStageIds.isEmpty()
+                && unlocked.containsAll(finalStageIds)
+                && puzzlesSolved;
+
+        return completed ? Status.COMPLETED : Status.ACTIVE;
     }
 
     private Optional<Puzzle> findPuzzle(MissionDefinition definition, String puzzleId) {

@@ -39,3 +39,6 @@ build/
 .DS_Store
 .idea/
 .env
+
+
+src/main/resources/static/
