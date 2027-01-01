@@ -44,7 +44,8 @@ const BASE_CONTENT = {
       title: 'Στάδιο Βιβλίου',
       puzzles: [
         {
-          puzzleId: 'collab-diodati',
+          puzzleId: 'puzzle-collab-cipher-lock',
+          puzzleType: 'collaborative',
           description: 'Συνεργατικός γρίφος',
           solved: false,
           locked: false,
@@ -54,19 +55,18 @@ const BASE_CONTENT = {
     },
   ],
   evidences: [
-    { evidenceId: 'book', title: 'Το βιβλίο', summary: 'Αρχικό στοιχείο' },
-  ],
-  collaborativePuzzles: [
-    {
-      puzzleId: 'collab-diodati',
-      state: 'WAITING_FOR_PARTNER',
-      totalParts: 2,
-      contributedPartIds: ['part-a'],
-      myPartId: 'part-a',
-      rewardEvidenceId: 'diary-fragment',
-    },
+    { evidenceId: 'book', title: 'Το βιβλίο', content: 'Αρχικό στοιχείο' },
   ],
 }
+
+const WAITING = {
+  puzzleId: 'puzzle-collab-cipher-lock',
+  state: 'WAITING_FOR_PARTNER',
+  totalParts: 2,
+  contributedPartIds: ['PART_A'],
+  myPartId: 'PART_A',
+}
+const SOLVED = { ...WAITING, state: 'SOLVED', contributedPartIds: ['PART_A', 'PART_B'] }
 
 const renderMission = () =>
   render(
@@ -85,21 +85,21 @@ describe('MissionPage collaborative waiting flow (#268)', () => {
     sessionsApi.getRoutes.mockResolvedValue([])
     sessionsApi.getJournal.mockResolvedValue([])
     sessionsApi.getContent.mockResolvedValue(BASE_CONTENT)
-    sessionsApi.getCollaborativeStatus.mockResolvedValue(BASE_CONTENT.collaborativePuzzles[0])
+    sessionsApi.getCollaborativeStatus.mockResolvedValue(WAITING)
   })
 
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  it('δείχνει αναμονή (1/2) και μπλοκάρει διπλή υποβολή του ίδιου κομματιού', async () => {
+  it('δείχνει αναμονή (1/2) και μπλοκάρει δεύτερη συνεισφορά του ίδιου παίκτη', async () => {
     renderMission()
     const user = userEvent.setup()
 
     expect(await screen.findByText(/Περιμένει συνεργάτη \(1\/2 κομμάτια\)/i)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /Απάντηση στον γρίφο collab-diodati/i }))
-    await user.type(screen.getByRole('textbox', { name: 'Απάντηση' }), 'part-a')
+    await user.click(screen.getByRole('button', { name: /Απάντηση στον γρίφο puzzle-collab-cipher-lock/i }))
+    await user.type(screen.getByRole('textbox', { name: 'Απάντηση' }), 'PART_A:1816')
 
     const submitBtn = screen.getByRole('button', { name: /Υποβολή/i })
     expect(submitBtn).toBeDisabled()
@@ -111,47 +111,33 @@ describe('MissionPage collaborative waiting flow (#268)', () => {
 
     const solvedSession = {
       ...BASE_SESSION,
-      revealedEvidenceIds: ['book', 'diary-fragment'],
-      solvedPuzzleIds: ['collab-diodati'],
+      revealedEvidenceIds: ['book', 'evidence-crypt'],
+      solvedPuzzleIds: ['puzzle-collab-cipher-lock'],
     }
     const solvedContent = {
       ...BASE_CONTENT,
       evidences: [
         ...BASE_CONTENT.evidences,
-        { evidenceId: 'diary-fragment', title: 'Απόσπασμα ημερολογίου', summary: 'Αποκαλύφθηκε!' },
-      ],
-      collaborativePuzzles: [
-        {
-          puzzleId: 'collab-diodati',
-          state: 'SOLVED',
-          totalParts: 2,
-          contributedPartIds: ['part-a', 'part-b'],
-          myPartId: 'part-a',
-        },
+        { evidenceId: 'evidence-crypt', title: 'Η κρύπτη', content: 'Αποκαλύφθηκε!' },
       ],
     }
 
     sessionsApi.getSession.mockImplementation(async () => (solvedOnServer ? solvedSession : BASE_SESSION))
     sessionsApi.getContent.mockImplementation(async () => (solvedOnServer ? solvedContent : BASE_CONTENT))
     sessionsApi.getCollaborativeStatus.mockImplementation(async () =>
-      solvedOnServer ? solvedContent.collaborativePuzzles[0] : BASE_CONTENT.collaborativePuzzles[0],
+      solvedOnServer ? SOLVED : { ...WAITING, myPartId: null },
     )
 
     sessionsApi.submitAnswer.mockImplementation(async () => {
       solvedOnServer = true
-      return {
-        accepted: true,
-        puzzleId: 'collab-diodati',
-        solved: true,
-        collaborativeStatus: solvedContent.collaborativePuzzles[0],
-      }
+      return solvedSession
     })
 
     renderMission()
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: /Απάντηση στον γρίφο collab-diodati/i }))
-    await user.type(screen.getByRole('textbox', { name: 'Απάντηση' }), 'part-b')
+    await user.click(await screen.findByRole('button', { name: /Απάντηση στον γρίφο puzzle-collab-cipher-lock/i }))
+    await user.type(screen.getByRole('textbox', { name: 'Απάντηση' }), 'PART_B:MS')
     await user.click(screen.getByRole('button', { name: /Υποβολή/i }))
 
     expect(await screen.findByText(/Σωστή απάντηση!/i)).toBeInTheDocument()
@@ -161,7 +147,7 @@ describe('MissionPage collaborative waiting flow (#268)', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Ο γρίφος συνεργασίας λύθηκε!/i)).toBeInTheDocument()
-      expect(screen.getByText('Απόσπασμα ημερολογίου')).toBeInTheDocument()
+      expect(screen.getByText('Η κρύπτη')).toBeInTheDocument()
     })
   })
 
@@ -180,5 +166,19 @@ describe('MissionPage collaborative waiting flow (#268)', () => {
     })
 
     expect(sessionsApi.getContent.mock.calls.length).toBeGreaterThan(callsBefore)
+  })
+
+  it('ο συνεργάτης που δεν έχει δώσει κομμάτι βλέπει ότι τον περιμένουν και μπορεί να απαντήσει', async () => {
+    const partnerView = { ...WAITING, myPartId: null }
+    sessionsApi.getCollaborativeStatus.mockResolvedValue(partnerView)
+    renderMission()
+    const user = userEvent.setup()
+
+    expect(await screen.findByText(/Περιμένει τη δική σου συνεισφορά/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Απάντηση στον γρίφο puzzle-collab-cipher-lock/i }))
+    await user.type(screen.getByRole('textbox', { name: 'Απάντηση' }), 'PART_B:MS')
+
+    expect(screen.getByRole('button', { name: /Υποβολή/i })).toBeEnabled()
+    expect(sessionsApi.getCollaborativeStatus).toHaveBeenCalledWith('7', 'puzzle-collab-cipher-lock')
   })
 })

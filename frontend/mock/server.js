@@ -85,31 +85,76 @@ app.post('/api/sessions/:id/journal', requireAuth, (req, res) => {
     return res.status(201).json(entry)
 })
 
-app.post('/api/sessions/:id/combine', requireAuth, (req, res) => {
+app.post('/api/sessions/:id/journal/links', requireAuth, (req, res) => {
     const id = Number(req.params.id)
-    const session = sessions.get(id)
+    if (!sessions.has(id)) {
+        return fail(res, 404, 'NOT_FOUND', 'Session not found')
+    }
+    const { firstEvidenceId, secondEvidenceId } = req.body ?? {}
+    const presentIds = new Set((journals.get(id) ?? []).map(entry => entry.evidenceId))
+    if (!presentIds.has(firstEvidenceId) || !presentIds.has(secondEvidenceId) || firstEvidenceId === secondEvidenceId) {
+        return fail(res, 422, 'INVALID_COMBINATION', 'Selected evidence cannot be linked')
+    }
+    return res.status(201).json({ newlyUnlockedStageIds: [] })
+})
+
+// Συνεργατικός γρίφος, με το σχήμα του πραγματικού API. Ο συνεργάτης έχει ήδη δώσει το PART_A.
+const COLLAB_ID = 'puzzle-collab-cipher-lock'
+let collab = {
+    puzzleId: COLLAB_ID,
+    state: 'WAITING_FOR_PARTNER',
+    totalParts: 2,
+    contributedPartIds: ['PART_A'],
+    myPartId: null,
+}
+
+app.get('/api/sessions/:id/content', requireAuth, (req, res) => {
+    const session = sessions.get(Number(req.params.id))
     if (!session) {
         return fail(res, 404, 'NOT_FOUND', 'Session not found')
     }
-    if (session.status === 'COMPLETED') {
-        return fail(res, 409, 'SESSION_NOT_ACTIVE', 'Session is completed')
-    }
+    return res.json({
+        stages: [{
+            stageId: 'stage-book',
+            title: 'Διαδρομή Βιβλίου',
+            puzzles: [{
+                puzzleId: COLLAB_ID,
+                puzzleType: 'collaborative',
+                description: 'Στείλτε PART_B:MS',
+                solved: collab.state === 'SOLVED',
+                locked: false,
+                missingPrerequisiteIds: [],
+            }],
+        }],
+        evidences: session.revealedEvidenceIds.map(evidenceId => ({ evidenceId, title: evidenceId, content: '' })),
+    })
+})
 
-    const evidenceIds = Array.isArray(req.body?.evidenceIds) ? req.body.evidenceIds : []
-    if (evidenceIds.length < 2 || !evidenceIds[0] || !evidenceIds[1] || evidenceIds[0] === evidenceIds[1]) {
-        return fail(res, 422, 'INVALID_COMBINATION', 'Selected evidence cannot be combined')
+app.get('/api/sessions/:id/collaborative/:puzzleId', requireAuth, (req, res) => {
+    if (!sessions.has(Number(req.params.id)) || req.params.puzzleId !== COLLAB_ID) {
+        return fail(res, 404, 'NOT_FOUND', 'Collaborative puzzle not found')
     }
+    return res.json(collab)
+})
 
-    const list = journals.get(id) ?? []
-    const presentIds = new Set(list.map(entry => entry.evidenceId))
-    if (!evidenceIds.every(evId => presentIds.has(evId))) {
-        return fail(res, 403, 'INSUFFICIENT_EVIDENCE', 'Missing required evidence')
+app.post('/api/sessions/:id/answers', requireAuth, (req, res) => {
+    const id = Number(req.params.id)
+    const session = sessions.get(id)
+    const { puzzleId, answer } = req.body ?? {}
+    if (!session || puzzleId !== COLLAB_ID) {
+        return fail(res, 404, 'PUZZLE_NOT_FOUND', 'Puzzle not found')
     }
-
-    const nextUnlocked = Array.from(new Set([...session.unlockedStageIds, 'stage-final']))
+    if (collab.state === 'SOLVED') {
+        return fail(res, 409, 'PUZZLE_ALREADY_SOLVED', 'Puzzle already solved')
+    }
+    if (String(answer).trim() !== 'PART_B:MS') {
+        return fail(res, 409, 'PART_ALREADY_TAKEN', 'Use PART_B:MS')
+    }
+    collab = { ...collab, state: 'SOLVED', contributedPartIds: ['PART_A', 'PART_B'], myPartId: 'PART_B' }
     const updated = {
         ...session,
-        unlockedStageIds: nextUnlocked,
+        revealedEvidenceIds: [...session.revealedEvidenceIds, 'evidence-crypt'],
+        solvedPuzzleIds: [...session.solvedPuzzleIds, COLLAB_ID],
     }
     sessions.set(id, updated)
     return res.json(updated)

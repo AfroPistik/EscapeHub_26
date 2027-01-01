@@ -8,7 +8,13 @@ function successMessage(result) {
 }
 
 // T2: φόρμα απάντησης γρίφου. Τα σφάλματα API εμφανίζονται ως φιλικά μηνύματα (T4).
-export default function AnswerForm({ onSubmit, disabled = false, selectedPuzzleId = '' }) {
+// Περιλαμβάνει και αποτροπή διπλής συνεισφοράς του ίδιου παίκτη σε συνεργατικό γρίφο.
+export default function AnswerForm({
+  onSubmit,
+  disabled = false,
+  selectedPuzzleId = '',
+  collaborativeStatuses = {},
+}) {
   const [puzzleId, setPuzzleId] = useState(selectedPuzzleId)
   const [answer, setAnswer] = useState('')
   const [error, setError] = useState('')
@@ -20,12 +26,22 @@ export default function AnswerForm({ onSubmit, disabled = false, selectedPuzzleI
     if (selectedPuzzleId) setPuzzleId(selectedPuzzleId)
   }, [selectedPuzzleId])
 
+  const collaborativeStatus = collaborativeStatuses[puzzleId.trim()]
+  const isSolved = collaborativeStatus?.state === 'SOLVED'
+  const alreadyContributed = !isSolved && Boolean(collaborativeStatus?.myPartId)
+
   const submit = async e => {
     e.preventDefault()
     setError('')
     setSuccess('')
+    if (isSolved) {
+      return setError('Αυτός ο γρίφος έχει ήδη λυθεί.')
+    }
     if (!puzzleId.trim() || !answer.trim()) {
       return setError('Συμπλήρωσε τον κωδικό γρίφου και την απάντηση.')
+    }
+    if (alreadyContributed) {
+      return setError('Έχεις ήδη δώσει το κομμάτι σου. Περίμενε συνεργάτη.')
     }
     setBusy(true)
     try {
@@ -45,15 +61,27 @@ export default function AnswerForm({ onSubmit, disabled = false, selectedPuzzleI
       <form onSubmit={submit} noValidate>
         <div>
           <label htmlFor="puzzle-id">Κωδικός γρίφου</label>{' '}
-          <input id="puzzle-id" value={puzzleId} onChange={e => setPuzzleId(e.target.value)} disabled={busy || disabled} />
+          <input
+            id="puzzle-id"
+            value={puzzleId}
+            onChange={e => setPuzzleId(e.target.value)}
+            disabled={busy || disabled}
+          />
         </div>
         <div>
           <label htmlFor="puzzle-answer">Απάντηση</label>{' '}
-          <input id="puzzle-answer" value={answer} onChange={e => setAnswer(e.target.value)} disabled={busy || disabled} />
+          <input
+            id="puzzle-answer"
+            value={answer}
+            onChange={e => setAnswer(e.target.value)}
+            disabled={busy || disabled || isSolved}
+          />
         </div>
         {error && <p role="alert">{error}</p>}
         {success && <p role="status">{success}</p>}
-        <button type="submit" disabled={busy || disabled}>{busy ? 'Έλεγχος...' : 'Υποβολή'}</button>
+        <button type="submit" disabled={busy || disabled || isSolved || alreadyContributed}>
+          {busy ? 'Έλεγχος...' : 'Υποβολή'}
+        </button>
       </form>
     </section>
   )
