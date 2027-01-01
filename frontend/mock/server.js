@@ -1,53 +1,91 @@
-const collaborativeStates = new Map([
+import express from 'express'
+
+const app = express()
+app.use(express.json())
+
+const PORT = Number(process.env.MOCK_PORT || 3001)
+
+const sessions = new Map([
     [
-        '7:collab-diodati',
+        7,
         {
-            puzzleId: 'collab-diodati',
-            state: 'WAITING_FOR_PARTNER',
-            totalParts: 2,
-            contributedPartIds: ['part-a'],
-            myPartId: 'part-a',
-            rewardEvidenceId: 'diary-fragment',
+            id: 7,
+            teamId: 3,
+            missionId: 'villa-diodati',
+            status: 'ACTIVE',
+            progressPercent: 40,
+            revealedEvidenceIds: ['book', 'person'],
+            unlockedStageIds: ['stage-book'],
+            solvedPuzzleIds: ['book-prometheus'],
         },
     ],
 ])
 
-function collabKey(sessionId, puzzleId) {
-    return `${sessionId}:${puzzleId}`
+const journals = new Map([
+    [
+        7,
+        [
+            { id: 1, sessionId: 7, evidenceId: 'book', addedByUserId: 10, createdAt: '2026-01-01T10:00:00Z' },
+            { id: 2, sessionId: 7, evidenceId: 'person', addedByUserId: 11, createdAt: '2026-01-01T11:00:00Z' },
+        ],
+    ],
+])
+
+function requireAuth(req, res, next) {
+    const auth = req.header('authorization')
+    if (!auth) {
+        return fail(res, 401, 'UNAUTHORIZED', 'Unauthorized')
+    }
+    return next()
 }
 
-app.get('/api/sessions/:id/collaborative/:puzzleId', requireAuth, (req, res) => {
-    const id = Number(req.params.id)
-    if (!sessions.has(id)) {
-        return fail(res, 404, 'NOT_FOUND', 'Session not found')
-    }
-    const key = collabKey(id, req.params.puzzleId)
-    const status = collaborativeStates.get(key)
-    if (!status) {
-        return fail(res, 404, 'NOT_FOUND', 'Collaborative puzzle not found')
-    }
-    return res.json(status)
-})
+function fail(res, status, code, message) {
+    return res.status(status).json({ code, message })
+}
 
-app.get('/api/sessions/:id/content', requireAuth, (req, res) => {
+app.get('/api/sessions/:id', requireAuth, (req, res) => {
     const id = Number(req.params.id)
     const session = sessions.get(id)
     if (!session) {
         return fail(res, 404, 'NOT_FOUND', 'Session not found')
     }
-    const collab = Array.from(collaborativeStates.entries())
-        .filter(([k]) => k.startsWith(`${id}:`))
-        .map(([, v]) => v)
-
-    return res.json({
-        sessionId: id,
-        revealedEvidenceIds: session.revealedEvidenceIds,
-        solvedPuzzleIds: session.solvedPuzzleIds,
-        collaborativePuzzles: collab,
-    })
+    return res.json(session)
 })
 
-app.post('/api/sessions/:id/answers', requireAuth, (req, res) => {
+app.get('/api/sessions/:id/journal', requireAuth, (req, res) => {
+    const id = Number(req.params.id)
+    if (!sessions.has(id)) {
+        return fail(res, 404, 'NOT_FOUND', 'Session not found')
+    }
+    return res.json(journals.get(id) ?? [])
+})
+
+app.post('/api/sessions/:id/journal', requireAuth, (req, res) => {
+    const id = Number(req.params.id)
+    const session = sessions.get(id)
+    if (!session) {
+        return fail(res, 404, 'NOT_FOUND', 'Session not found')
+    }
+    if (session.status === 'COMPLETED') {
+        return fail(res, 409, 'SESSION_NOT_ACTIVE', 'Session is completed')
+    }
+    const evidenceId = req.body?.evidenceId
+    const list = journals.get(id) ?? []
+    if (list.some(entry => entry.evidenceId === evidenceId)) {
+        return fail(res, 409, 'EVIDENCE_ALREADY_IN_JOURNAL', 'Evidence already in journal')
+    }
+    const entry = {
+        id: list.length + 1,
+        sessionId: id,
+        evidenceId,
+        addedByUserId: 10,
+        createdAt: new Date().toISOString(),
+    }
+    journals.set(id, [...list, entry])
+    return res.status(201).json(entry)
+})
+
+app.post('/api/sessions/:id/combine', requireAuth, (req, res) => {
     const id = Number(req.params.id)
     const session = sessions.get(id)
     if (!session) {
@@ -57,53 +95,26 @@ app.post('/api/sessions/:id/answers', requireAuth, (req, res) => {
         return fail(res, 409, 'SESSION_NOT_ACTIVE', 'Session is completed')
     }
 
-    const { puzzleId, answer } = req.body ?? {}
-    const key = collabKey(id, puzzleId)
-    const current = collaborativeStates.get(key)
-
-    if (!current) {
-        return res.json({ accepted: true, puzzleId, collaborativeStatus: null })
+    const evidenceIds = Array.isArray(req.body?.evidenceIds) ? req.body.evidenceIds : []
+    if (evidenceIds.length < 2 || !evidenceIds[0] || !evidenceIds[1] || evidenceIds[0] === evidenceIds[1]) {
+        return fail(res, 422, 'INVALID_COMBINATION', 'Selected evidence cannot be combined')
     }
 
-    if (current.state === 'SOLVED') {
-        return fail(res, 409, 'PUZZLE_ALREADY_SOLVED', 'Puzzle already solved')
+    const list = journals.get(id) ?? []
+    const presentIds = new Set(list.map(entry => entry.evidenceId))
+    if (!evidenceIds.every(evId => presentIds.has(evId))) {
+        return fail(res, 403, 'INSUFFICIENT_EVIDENCE', 'Missing required evidence')
     }
 
-    const partId = String(answer || '').trim()
-    if (!partId) {
-        return fail(res, 422, 'VALIDATION_ERROR', 'Missing part id')
+    const nextUnlocked = Array.from(new Set([...session.unlockedStageIds, 'stage-final']))
+    const updated = {
+        ...session,
+        unlockedStageIds: nextUnlocked,
     }
+    sessions.set(id, updated)
+    return res.json(updated)
+})
 
-    if (current.contributedPartIds.includes(partId)) {
-        return fail(res, 409, 'DUPLICATE_CONTRIBUTION', 'Part already contributed')
-    }
-
-    const nextParts = [...current.contributedPartIds, partId]
-    const solved = nextParts.length >= current.totalParts
-    const nextStatus = {
-        ...current,
-        contributedPartIds: nextParts,
-        myPartId: partId,
-        state: solved ? 'SOLVED' : 'WAITING_FOR_PARTNER',
-    }
-    collaborativeStates.set(key, nextStatus)
-
-    if (solved) {
-        const nextRevealed = Array.from(
-            new Set([...session.revealedEvidenceIds, current.rewardEvidenceId].filter(Boolean)),
-        )
-        const nextSolved = Array.from(new Set([...session.solvedPuzzleIds, puzzleId]))
-        sessions.set(id, {
-            ...session,
-            revealedEvidenceIds: nextRevealed,
-            solvedPuzzleIds: nextSolved,
-        })
-    }
-
-    return res.json({
-        accepted: true,
-        puzzleId,
-        solved,
-        collaborativeStatus: nextStatus,
-    })
+app.listen(PORT, () => {
+    console.log(`Mock server listening on http://localhost:${PORT}`)
 })
