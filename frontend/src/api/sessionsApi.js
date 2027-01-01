@@ -5,7 +5,10 @@ export const sessionsApi = {
   getRoutes: id => api.get(`/sessions/${id}/routes`),
   getJournal: id => api.get(`/sessions/${id}/journal`),
   addJournalEntry: (id, evidenceId) => api.post(`/sessions/${id}/journal`, { evidenceId }),
-  combineJournalEntries: (id, payload) => api.post(`/sessions/${id}/combine`, payload),
+    combineJournalEntries: async (id, { evidenceIds: [firstEvidenceId, secondEvidenceId] }) => {
+      const result = await api.post(`/sessions/${id}/journal/links`, { firstEvidenceId, secondEvidenceId })
+      return { unlockedStageIds: result.newlyUnlockedStageIds }
+    },
   submitAnswer: (id, puzzleId, answer) => api.post(`/sessions/${id}/answers`, { puzzleId, answer }),
   getContent: id => api.get(`/sessions/${id}/content`),
   getCollaborativeStatus: (id, puzzleId) =>

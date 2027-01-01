@@ -1,10 +1,11 @@
 {
   "schemaVersion" : 1,
   "puzzleId" : "villa-diodati-lookup-1816",
+  "refreshable" : false,
   "acquisition" : {
-    "method" : "api",
+    "method" : "manual",
     "url" : "https://www.wikidata.org/wiki/Q47152",
-    "note" : "Ανανεώθηκε αυτόματα από το SnapshotRefreshTool (ADR 004). Έλεγξε το diff πριν το commit."
+    "note" : "Τα meetingPlace και meetingYear προστέθηκαν χειροκίνητα (πηγή: https://en.wikipedia.org/wiki/Villa_Diodati)."
   },
   "source" : "wikidata",
   "query" : {
@@ -18,7 +19,9 @@
     "description" : "English writer (1797–1851)",
     "properties" : {
       "parent" : [ "William Godwin", "Mary Wollstonecraft" ],
-      "spouse" : [ "Percy Bysshe Shelley" ]
+      "spouse" : [ "Percy Bysshe Shelley" ],
+      "meetingPlace" : [ "Cologny" ],
+      "meetingYear" : [ "1816" ]
     }
   } ]
 }

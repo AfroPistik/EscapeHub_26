@@ -17,6 +17,7 @@ function sanitizePuzzle(p) {
     if (p.locked) {
         return {
             puzzleId: p.puzzleId,
+            puzzleType: p.puzzleType,
             solved: false,
             locked: true,
             missingPrerequisiteIds: asArray(p.missingPrerequisiteIds),
@@ -24,6 +25,7 @@ function sanitizePuzzle(p) {
     }
     return {
         puzzleId: p.puzzleId,
+        puzzleType: p.puzzleType,
         description: p.description,
         solved: Boolean(p.solved),
         locked: false,
