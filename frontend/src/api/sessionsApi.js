@@ -11,5 +11,7 @@ export const sessionsApi = {
     },
   submitAnswer: (id, puzzleId, answer) => api.post(`/sessions/${id}/answers`, { puzzleId, answer }),
   getContent: id => api.get(`/sessions/${id}/content`),
+  getCollaborativeStatus: (id, puzzleId) =>
+    api.get(`/sessions/${id}/collaborative/${encodeURIComponent(puzzleId)}`),
   inspectItem: (id, itemId) => api.post(`/sessions/${id}/inspect`, { itemId }),
 }
