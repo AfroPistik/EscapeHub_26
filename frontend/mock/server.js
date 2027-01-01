@@ -98,14 +98,27 @@ app.post('/api/sessions/:id/journal/links', requireAuth, (req, res) => {
     return res.status(201).json({ newlyUnlockedStageIds: [] })
 })
 
-// Συνεργατικός γρίφος, με το σχήμα του πραγματικού API. Ο συνεργάτης έχει ήδη δώσει το PART_A.
+// Συνεργατικός γρίφος, με το σχήμα του πραγματικού API.
+// Μετά τη δική σου συνεισφορά, ο «συνεργάτης» δίνει το άλλο κομμάτι σε 15 δευτερόλεπτα.
 const COLLAB_ID = 'puzzle-collab-cipher-lock'
+const PARTS = { 'PART_A:1816': 'PART_A', 'PART_B:MS': 'PART_B' }
+const PARTNER_DELAY_MS = 15000
 let collab = {
     puzzleId: COLLAB_ID,
-    state: 'WAITING_FOR_PARTNER',
+    state: 'NOT_STARTED',
     totalParts: 2,
-    contributedPartIds: ['PART_A'],
+    contributedPartIds: [],
     myPartId: null,
+}
+
+function completeByPartner(sessionId) {
+    const session = sessions.get(sessionId)
+    collab = { ...collab, state: 'SOLVED', contributedPartIds: ['PART_A', 'PART_B'] }
+    sessions.set(sessionId, {
+        ...session,
+        revealedEvidenceIds: [...session.revealedEvidenceIds, 'evidence-crypt'],
+        solvedPuzzleIds: [...session.solvedPuzzleIds, COLLAB_ID],
+    })
 }
 
 app.get('/api/sessions/:id/content', requireAuth, (req, res) => {
@@ -120,7 +133,7 @@ app.get('/api/sessions/:id/content', requireAuth, (req, res) => {
             puzzles: [{
                 puzzleId: COLLAB_ID,
                 puzzleType: 'collaborative',
-                description: 'Στείλτε PART_B:MS',
+                description: 'Στείλτε PART_A:1816 ή PART_B:MS',
                 solved: collab.state === 'SOLVED',
                 locked: false,
                 missingPrerequisiteIds: [],
@@ -147,17 +160,19 @@ app.post('/api/sessions/:id/answers', requireAuth, (req, res) => {
     if (collab.state === 'SOLVED') {
         return fail(res, 409, 'PUZZLE_ALREADY_SOLVED', 'Puzzle already solved')
     }
-    if (String(answer).trim() !== 'PART_B:MS') {
-        return fail(res, 409, 'PART_ALREADY_TAKEN', 'Use PART_B:MS')
+    const partId = PARTS[String(answer).trim()]
+    if (!partId) {
+        return fail(res, 422, 'INCORRECT_ANSWER', 'Incorrect answer')
     }
-    collab = { ...collab, state: 'SOLVED', contributedPartIds: ['PART_A', 'PART_B'], myPartId: 'PART_B' }
-    const updated = {
-        ...session,
-        revealedEvidenceIds: [...session.revealedEvidenceIds, 'evidence-crypt'],
-        solvedPuzzleIds: [...session.solvedPuzzleIds, COLLAB_ID],
+    if (collab.myPartId) {
+        if (collab.myPartId !== partId) {
+            return fail(res, 409, 'ALREADY_CONTRIBUTED', 'Already contributed')
+        }
+        return res.json(collab)
     }
-    sessions.set(id, updated)
-    return res.json(updated)
+    collab = { ...collab, state: 'WAITING_FOR_PARTNER', contributedPartIds: [partId], myPartId: partId }
+    setTimeout(() => completeByPartner(id), PARTNER_DELAY_MS)
+    return res.json(collab)
 })
 
 app.listen(PORT, () => {

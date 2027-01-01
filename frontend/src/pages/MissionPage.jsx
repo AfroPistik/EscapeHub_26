@@ -39,6 +39,9 @@ function MissionScreen({ id }) {
   const [content, setContent] = useState(emptyContent)
   const [contentError, setContentError] = useState('')
   const [collabStatuses, setCollabStatuses] = useState({})
+  const [collabError, setCollabError] = useState('')
+  const [syncError, setSyncError] = useState('') // αποτυχημένη ανανέωση: σβήνει με την επόμενη επιτυχημένη
+  const [refreshing, setRefreshing] = useState(false)
   const [openEvidenceIds, setOpenEvidenceIds] = useState(() => new Set())
   const [inspectingId, setInspectingId] = useState(null)
   const [selectedPuzzleId, setSelectedPuzzleId] = useState('')
@@ -61,6 +64,8 @@ function MissionScreen({ id }) {
     setContent(emptyContent())
     setContentError('')
     setCollabStatuses({})
+    setCollabError('')
+    setSyncError('')
     setOpenEvidenceIds(new Set())
     setSelectedPuzzleId('')
     setEntries([])
@@ -82,6 +87,7 @@ function MissionScreen({ id }) {
     if (!live()) return null
     sessionRef.current = s
     setSession(s)
+    setSyncError('')
     return s
   }, [id, live])
 
@@ -106,6 +112,7 @@ function MissionScreen({ id }) {
     if (!live()) return
     const failed = results.find(r => r.status === 'rejected')
     if (failed && denyIfNotMember(failed.reason)) return
+    setCollabError(failed ? 'Η κατάσταση συνεργασίας δεν φορτώθηκε.' : '')
     setCollabStatuses(prev => {
       const next = { ...prev }
       results.forEach((r, i) => { if (r.status === 'fulfilled' && r.value) next[ids[i]] = r.value })
@@ -154,9 +161,16 @@ function MissionScreen({ id }) {
     try {
       await refresh()
     } catch (err) {
-      if (!denyIfNotMember(err)) setActionError(`Η οθόνη δεν ανανεώθηκε. ${err.message}`)
+      if (!denyIfNotMember(err)) setSyncError(`Η οθόνη δεν ανανεώθηκε. ${err.message}`)
     }
   }, [refresh, denyIfNotMember])
+
+  // Χειροκίνητη ανανέωση: το κουμπί μένει ανενεργό όσο τρέχει.
+  const refreshManually = async () => {
+    setRefreshing(true)
+    await resync()
+    if (live()) setRefreshing(false)
+  }
 
   useEffect(() => {
     let active = true
@@ -185,7 +199,9 @@ function MissionScreen({ id }) {
 
   // Περιοδική ανανέωση χωρίς WebSockets όσο υπάρχει ανοιχτός συνεργατικός γρίφος.
   // Και πριν δώσει κανείς κομμάτι, ώστε ο συνεργάτης να βλέπει ότι τον περιμένουν.
-  const hasOpenCollab = Object.values(collabStatuses).some(st => st.state !== 'SOLVED')
+  // Βασίζεται στο /content, ώστε να συνεχίζει και όταν αποτύχει το status endpoint.
+  const hasOpenCollab = content.stages.some(st =>
+    st.puzzles.some(p => p.puzzleType === 'collaborative' && !p.locked && !p.solved))
   useEffect(() => {
     if (completed || !hasOpenCollab) return
     const timer = setInterval(resync, COLLAB_POLL_INTERVAL_MS)
@@ -326,7 +342,7 @@ function MissionScreen({ id }) {
       <Link to={`/teams/${session.teamId}`}>← Πίσω στην ομάδα</Link>
       <h1>Αποστολή: {session.missionId}</h1>
       {completed && <p role="status">Η αποστολή ολοκληρώθηκε.</p>}
-      {actionError && <p role="alert">{actionError}</p>}
+      {(syncError || actionError) && <p role="alert">{syncError || actionError}</p>}
 
       <RoutesPanel
         routes={routes}
@@ -343,11 +359,20 @@ function MissionScreen({ id }) {
         onSelectPuzzle={setSelectedPuzzleId}
         readOnly={completed}
       />
+      {collabError && (
+        <div role="alert">
+          <p>{collabError}</p>
+          <button type="button" onClick={refreshManually} disabled={refreshing}>
+            {refreshing ? 'Ανανέωση...' : 'Δοκίμασε ξανά'}
+          </button>
+        </div>
+      )}
       {collabEntries.map(([puzzleId, status]) => (
         <CollaborativeStatus
           key={puzzleId}
           status={status}
-          onRefresh={completed ? undefined : resync}
+          onRefresh={completed ? undefined : refreshManually}
+          refreshing={refreshing}
         />
       ))}
       <EvidencePanel

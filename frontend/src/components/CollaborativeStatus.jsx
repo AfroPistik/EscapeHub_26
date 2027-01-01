@@ -1,14 +1,10 @@
 // E6-S4 / E15: ένδειξη κατάστασης γρίφου συνεργασίας και ανανέωση χωρίς WebSockets.
 export default function CollaborativeStatus({ status, onRefresh, refreshing = false }) {
-  if (!status || status.state === 'NOT_STARTED') return null
+  if (!status || status.state === 'NOT_STARTED' || status.state === 'SOLVED') return null
 
   const total = status.totalParts ?? 2
   const parts = Array.isArray(status.contributedPartIds) ? status.contributedPartIds : []
   const progress = `${parts.length}/${total} κομμάτια`
-
-  if (status.state === 'SOLVED') {
-    return <p role="status">Ο γρίφος συνεργασίας λύθηκε!</p>
-  }
 
   return (
     <div role="status">
