@@ -17,6 +17,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.http.HttpMethod;
 @Configuration
 public class SecurityConfig {
 
@@ -35,6 +36,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
+                        // Το χτισμένο frontend (E12): στατικά αρχεία και διαδρομές του React Router.
+                        // Δεν περιέχουν δεδομένα, τα δεδομένα μένουν πίσω από το /api.
+                        .requestMatchers("/", "/index.html", "/assets/**", "/favicon.ico").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/login", "/register", "/teams", "/teams/**", "/sessions/**").permitAll()
                         .anyRequest().authenticated());
         return http.build();
     }

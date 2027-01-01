@@ -1,7 +1,7 @@
 {
   "id": "villa-diodati",
   "title": "Villa Diodati",
-  "description": "Περιγραφή προς συμπλήρωση από το Squad 2.",
+  "description": "Καλοκαίρι 1816, λίμνη της Γενεύης. Ακολουθήστε την επιστολή, το πορτρέτο και το βιβλίο για να ανοίξετε το τελικό αρχείο της Villa Diodati.",
   "difficulty": "MEDIUM",
   "estimatedMinutes": 60,
   "evidences": [
@@ -11,7 +11,7 @@
       "initiallyRevealed": true,
       "sourceType": "document",
       "externalQueryKey": null,
-      "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Γενεύη, καλοκαίρι 1816. Η νεαρή Mary βρίσκεται εδώ, στη συντροφιά της Villa Diodati. Δεν φέρει ακόμη το όνομα του άνδρα που θα παντρευτεί πριν βγει ο χρόνος."
+      "content": "Γενεύη, καλοκαίρι 1816. Οι βροχές μάς κρατούν κλεισμένους στη Villa Diodati. Η νεαρή Mary δεν φέρει ακόμη το όνομα του άνδρα που θα παντρευτεί πριν βγει ο χρόνος."
     },
     {
       "id": "geneva-1816",
@@ -19,7 +19,7 @@
       "initiallyRevealed": false,
       "sourceType": "wikidata",
       "externalQueryKey": "villa-diodati-lookup-1816",
-      "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Η συνάντηση στη Γενεύη, το καλοκαίρι του 1816, επιβεβαιώθηκε."
+      "content": "Επιβεβαιώθηκε: το καλοκαίρι του 1816 η συντροφιά συναντήθηκε στη Villa Diodati, στο Cologny, δίπλα στη λίμνη της Γενεύης."
     },
     {
       "id": "evidence-book-no-cover",
@@ -27,7 +27,7 @@
       "initiallyRevealed": true,
       "sourceType": "document",
       "externalQueryKey": null,
-      "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Ένα φθαρμένο βιβλίο στη βιβλιοθήκη της βίλας. Το εξώφυλλο λείπει· στην πρώτη σελίδα σώζεται μόνο ο υπότιτλος: «The Modern Prometheus»."
+      "content": "Ένα φθαρμένο βιβλίο στη βιβλιοθήκη της βίλας. Το εξώφυλλο λείπει· στην πρώτη σελίδα σώζεται μόνο ο υπότιτλος: «The Modern Prometheus»."
     },
     {
       "id": "book",
@@ -35,7 +35,7 @@
       "initiallyRevealed": false,
       "sourceType": "openlibrary",
       "externalQueryKey": "book-prometheus",
-      "content": "[ΠΡΟΣΩΡΙΝΟ ΚΕΙΜΕΝΟ] Το βιβλίο αναγνωρίστηκε: συγγραφέας και χρονιά πρώτης έκδοσης επιβεβαιώθηκαν."
+      "content": "Το βιβλίο είναι το «Frankenstein» της Mary Shelley, που πρωτοεκδόθηκε το 1818."
     },
     {
       "id": "ev-portrait",
@@ -52,6 +52,14 @@
       "sourceType": "wikidata",
       "externalQueryKey": "portrait-spouse",
       "content": "Το πρόσωπο του πορτρέτου είναι η Mary Shelley και σύζυγός της ο Percy Bysshe Shelley."
+    },
+    {
+      "id": "evidence-crypt",
+      "title": "Η κρύπτη",
+      "initiallyRevealed": false,
+      "sourceType": "document",
+      "externalQueryKey": null,
+      "content": "Η κρύπτη άνοιξε. Μέσα βρίσκονται χειρόγραφες σελίδες: η αρχή της ιστορίας που θα γινόταν το «Frankenstein»."
     }
   ],
   "stages": [
@@ -59,33 +67,43 @@
       "id": "stage-letter",
       "title": "Διαδρομή Επιστολής",
       "connectedStageIds": [],
-      "requiredPuzzleIds": ["villa-diodati-lookup-1816"]
+      "requiredPuzzleIds": [
+        "villa-diodati-lookup-1816"
+      ]
     },
     {
       "id": "stage-book",
       "title": "Διαδρομή Βιβλίου",
       "connectedStageIds": [],
-      "requiredPuzzleIds": ["book-prometheus"]
+      "requiredPuzzleIds": [
+        "book-prometheus"
+      ]
     },
     {
       "id": "stage-portrait",
       "title": "Διαδρομή Πορτρέτου",
       "connectedStageIds": [],
-      "requiredPuzzleIds": ["portrait-identify", "portrait-spouse"]
+      "requiredPuzzleIds": [
+        "portrait-identify",
+        "portrait-spouse"
+      ]
     },
     {
       "id": "final-archive",
       "title": "Τελικό αρχείο",
       "connectedStageIds": [],
-      "requiredPuzzleIds": []
+      "requiredPuzzleIds": [
+        "puzzle-seq-library-objects",
+        "puzzle-collab-cipher-lock"
+      ]
     }
   ],
   "puzzles": [
     {
       "id": "villa-diodati-lookup-1816",
-      "description": "Αναζητήστε τη Mary Shelley στο Wikidata. Ποιον παντρεύτηκε το 1816; Γράψτε το πλήρες όνομα στα αγγλικά.",
+      "description": "Αναζητήστε τη Villa Diodati. Σε ποιο χωριό δίπλα στη Γενεύη βρίσκεται και ποιο καλοκαίρι έγινε εκεί η συνάντηση; Γράψτε το όνομα στα αγγλικά και το έτος, π.χ. «Όνομα 1900».",
       "solution": null,
-      "answerTemplate": "{spouse}",
+      "answerTemplate": "{meetingPlace} {meetingYear}",
       "puzzleType": "external-lookup",
       "prerequisitePuzzleIds": []
     },
@@ -110,7 +128,25 @@
       "solution": null,
       "answerTemplate": "{spouse}",
       "puzzleType": "external-lookup",
-      "prerequisitePuzzleIds": ["portrait-identify"]
+      "prerequisitePuzzleIds": [
+        "portrait-identify"
+      ]
+    },
+    {
+      "id": "puzzle-seq-library-objects",
+      "description": "Τέσσερα αντικείμενα στο γραφείο: CANDLESTICK, DIARY, MUSIC_BOX, HIDDEN_DRAWER. Πρώτα φως, μετά ανάγνωση, έπειτα μουσική και τέλος το κρυφό. Πατήστε τα ένα ένα.",
+      "solution": "CANDLESTICK->DIARY->MUSIC_BOX->HIDDEN_DRAWER",
+      "puzzleType": "sequence",
+      "prerequisitePuzzleIds": []
+    },
+    {
+      "id": "puzzle-collab-cipher-lock",
+      "description": "Η κρύπτη θέλει δύο παίκτες. Ένας στέλνει PART_A:<έτος του καλοκαιριού στη βίλα> και άλλος PART_B:<αρχικά της συγγραφέα του βιβλίου, στα αγγλικά>.",
+      "solution": "1816-MS",
+      "puzzleType": "collaborative",
+      "prerequisitePuzzleIds": [
+        "puzzle-seq-library-objects"
+      ]
     }
   ],
   "rules": [
@@ -136,9 +172,27 @@
       "type": "REQUIRES_ALL",
       "id": "r-final-archive",
       "targetStageId": "final-archive",
-      "requiredEvidenceIds": ["geneva-1816", "person", "book"]
+      "requiredEvidenceIds": [
+        "geneva-1816",
+        "person",
+        "book"
+      ]
+    },
+    {
+      "type": "REVEAL_WHEN",
+      "id": "rule-reveal-crypt",
+      "targetEvidenceId": "evidence-crypt",
+      "conditionPuzzleId": "puzzle-collab-cipher-lock"
     }
   ],
-  "initialUnlockedStageIds": ["stage-letter", "stage-book", "stage-portrait"],
-  "initialRevealedEvidenceIds": ["evidence-letter-1816", "evidence-book-no-cover", "ev-portrait"]
+  "initialUnlockedStageIds": [
+    "stage-letter",
+    "stage-book",
+    "stage-portrait"
+  ],
+  "initialRevealedEvidenceIds": [
+    "evidence-letter-1816",
+    "evidence-book-no-cover",
+    "ev-portrait"
+  ]
 }

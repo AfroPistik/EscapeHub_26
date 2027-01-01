@@ -124,7 +124,7 @@ public final class JsonMissionDefinitionProvider implements MissionDefinitionPro
             throw new IllegalStateException("Puzzle '" + puzzle.id() + "' has no solution in " + fileName);
         }
         return new Puzzle(puzzle.id(), puzzle.description(), solution, puzzle.puzzleType(),
-                copy(puzzle.prerequisitePuzzleIds()));
+                copy(puzzle.prerequisitePuzzleIds()), puzzle.answerTemplate());
     }
 
     private static String solutionFromSnapshot(PuzzleFile puzzle, SnapshotStore snapshots, String fileName) {

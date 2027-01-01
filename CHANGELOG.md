@@ -5,6 +5,25 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
+### Προστέθηκαν
+- Συσχέτιση πηγών: `GET /api/sessions/{id}/lookup/author?title=...` βρίσκει τον συγγραφέα ενός βιβλίου στο Open Library και το πρόσωπό του με τις σχέσεις του στο Wikidata, μόνο για μέλη της ομάδας (E5-S7).
+- Villa Diodati: γρίφοι sequence και collaborative, ολοκλήρωση αποστολής (χρειάζονται 2 παίκτες), στοιχείο «Η κρύπτη» και πεδίο `puzzleType` στο `GET /api/sessions/{id}/content` (E6, E7).
+- Frontend: ένδειξη «περιμένει συνεργάτη» στους συνεργατικούς γρίφους, με περιοδική και χειροκίνητη ανανέωση και αποτροπή δεύτερης συνεισφοράς του ίδιου παίκτη (E15, #268).
+- Γρίφος συνεργασίας δύο χρηστών (τύπος `collaborative`): κάθε μέλος δίνει ένα διαφορετικό κομμάτι της λύσης (`PART_A:1816`) χωρίς να παίζουν την ίδια στιγμή, ο γρίφος λύνεται μόνο αν συνεισφέρουν ≥2 διαφορετικοί χρήστες, κλείδωμα για ταυτόχρονες υποβολές, νέοι κωδικοί σφάλματος `ALREADY_CONTRIBUTED` και `PART_ALREADY_TAKEN` και κατάσταση «περιμένει συνεργάτη» στο `GET /api/sessions/{id}/collaborative/{puzzleId}` (E6-S4).
+- Frontend: μπάρα προόδου αποστολής στην οθόνη αποστολής, με `role="progressbar"`, ουδέτερη κατάσταση όταν το `progressPercent` είναι `null` και ένδειξη ολοκλήρωσης στο 100% (E15, E2-S4, #246).
+- Plugin Checkstyle στο `pom.xml` (έλεγχος μόνο του κώδικα Java στο `src/main`, με το `checkstyle.xml`) και βήμα Checkstyle στο CI. Τα resources (π.χ. `final-archives/*.properties` με μεγάλες γραμμές κειμένου) και τα tests εξαιρούνται (E12).
+- Προαιρετικά tests `@Tag("live-api")` με πραγματικές κλήσεις σε Wikidata και Open Library, εκτός του βασικού CI (`./mvnw test -Plive-api-tests`) (E5).
+- Frontend: σελίδα καταλόγου αποστολών και εκκίνηση αποστολής (E15-S1, #243).
+- Frontend: ολοκλήρωση του κοινού ημερολογίου με συνδυασμό στοιχείων (E15-S2, #245).
+- Villa Diodati: τοποθεσία/έτος και τελικά κείμενα της αποστολής (E7-S1).
+
+### Άλλαξαν
+- Οι απαντήσεις των γρίφων `external-lookup` κρίνονται από το snapshot μέσω του `SnapshotFirstResolver`, οπότε αλλαγή της live απάντησης δεν αλλάζει τη σωστή απάντηση (E5-S6).
+- Το Dockerfile χτίζει πρώτα το frontend (Node) και το αντιγράφει στο `classpath:/static/` του Spring Boot. Η έκδοση και το commit που φαίνονται στο footer δίνονται ως build args (`APP_VERSION`, `COMMIT_HASH`): το workflow δημοσίευσης τα βάζει αυτόματα, ενώ για τοπικό build γράφεις `docker build --build-arg APP_VERSION=local --build-arg COMMIT_HASH=<hash> -t ghcr.io/afropistik/escapehub_26:latest .`
+- Frontend: ασφαλής χειρισμός 401/403 στην οθόνη αποστολής (επιστροφή στη διαδρομή με query και hash μετά το login, άδειασμα της οθόνης σε `NOT_A_MEMBER`, συγχρονισμός με τον server σε `EVIDENCE_LOCKED` / `STAGE_LOCKED`), φιλτράρισμα περιεχομένου που δεν έχει αποκαλυφθεί πριν μπει στο state και αυτόματος έλεγχος για μυστικά και αποθήκευση στον browser (E10, E15, #247).
+
 ## [0.2.0] - 2026-12-19
 
 ### Προστέθηκαν
@@ -17,10 +36,7 @@
 - Frontend: μητρώο οθονών (panel registry), Layout με NavBar και Footer (έκδοση και commit) και φιλικά μηνύματα σφαλμάτων API (E15-S1, Μέρος 1).
 - Γρίφος διαδοχικών ενεργειών (τύπος `sequence`): λύνεται μόνο με τη σωστή σειρά ενεργειών (π.χ. A→B→C), με αποθήκευση της προόδου της ακολουθίας στο session, επαναφορά και ενημέρωση του παίκτη σε λάθος σειρά και tests για σωστή, λάθος και μερική σειρά (E6-S3).
 - Η αποστολή Villa Diodati παίζεται πλέον μέσα στην εφαρμογή: ο `JsonMissionDefinitionProvider` φορτώνει τους ορισμούς από τα `missions/*.json` στην εκκίνηση (κανόνες `REVEAL_WHEN` και `REQUIRES_ALL`), οι λύσεις των γρίφων external-lookup βγαίνουν από τα snapshots με `answerTemplate`, και το τελικό στάδιο `final-archive` ξεκλειδώνει όταν βρεθούν τα ευρήματα και των τριών διαδρομών. Χαλασμένο αρχείο ή γρίφος χωρίς λύση σταματούν την εκκίνηση. Αφαιρέθηκε η προσωρινή `EmptyMissionDefinitionProvider` (E7, #237).
-- Γρίφος συνεργασίας δύο χρηστών (τύπος `collaborative`): κάθε μέλος δίνει ένα διαφορετικό κομμάτι της λύσης (`PART_A:1816`) χωρίς να παίζουν την ίδια στιγμή, ο γρίφος λύνεται μόνο αν συνεισφέρουν ≥2 διαφορετικοί χρήστες, κλείδωμα για ταυτόχρονες υποβολές, νέοι κωδικοί σφάλματος `ALREADY_CONTRIBUTED` και `PART_ALREADY_TAKEN` και κατάσταση «περιμένει συνεργάτη» στο `GET /api/sessions/{id}/collaborative/{puzzleId}` (E6-S4).
 - Frontend: οθόνη αποστολής `/sessions/:id` με πάνελ διαδρομών και προόδου, φόρμα απάντησης γρίφου και κοινό ημερολόγιο στοιχείων, με φιλικά μηνύματα σφαλμάτων (E15-S2, #138)
-- Plugin Checkstyle στο `pom.xml` (έλεγχος μόνο του κώδικα Java στο `src/main`, με το `checkstyle.xml`) και βήμα Checkstyle στο CI. Τα resources (π.χ. `final-archives/*.properties` με μεγάλες γραμμές κειμένου) και τα tests εξαιρούνται (E12).
-- Προαιρετικά tests `@Tag("live-api")` με πραγματικές κλήσεις σε Wikidata και Open Library, εκτός του βασικού CI (`./mvnw test -Plive-api-tests`) (E5).
 - Client Open Library (`OpenLibraryExternalSource`): αναζήτηση βιβλίου ανά τίτλο με συγγραφείς και πρώτη χρονιά έκδοσης, στην κοινή διεπαφή `ExternalSource` με το Wikidata (E5-S3).
 
 ### Διορθώθηκαν

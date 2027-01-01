@@ -11,6 +11,7 @@ import com.team.mission.model.Rule;
 import com.team.mission.model.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -22,6 +23,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CyclicBarrier;
@@ -199,6 +201,28 @@ class CollaborativePuzzleIntegrationTest extends IntegrationTestBase {
 
         assertEquals(2, contributionCount());
         assertEquals(1, solvedCount());
+    }
+
+    @RepeatedTest(20)
+    void samePartSubmittedSimultaneously_oneGets409_andNoDuplicate() throws Exception {
+        CyclicBarrier together = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Integer> first = pool.submit(() -> submitAtSameTime(alice, "PART_A:1816", together));
+            Future<Integer> second = pool.submit(() -> submitAtSameTime(bob, "PART_A:1816", together));
+
+            List<Integer> statuses = List.of(
+                            first.get(20, TimeUnit.SECONDS),
+                            second.get(20, TimeUnit.SECONDS))
+                    .stream().sorted().toList();
+
+            assertEquals(List.of(200, 409), statuses);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertEquals(1, contributionCount());
+        assertEquals(0, solvedCount());
     }
 
     private int submitAtSameTime(MockHttpSession who, String answer, CyclicBarrier together) throws Exception {

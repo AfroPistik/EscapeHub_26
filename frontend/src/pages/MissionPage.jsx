@@ -3,85 +3,174 @@ import { Link, useParams } from 'react-router-dom'
 import { sessionsApi } from '../api/sessionsApi'
 import { teamsApi } from '../api/teamsApi'
 import AnswerForm from '../components/AnswerForm'
+import CollaborativeStatus from '../components/CollaborativeStatus'
 import EvidencePanel from '../components/EvidencePanel'
 import JournalPanel from '../components/JournalPanel'
 import PuzzlesPanel from '../components/PuzzlesPanel'
 import RoutesPanel from '../components/RoutesPanel'
+import { emptyContent, sanitizeContent } from '../security/lockedContent'
 
+// Κωδικοί 403 που σημαίνουν «αυτό είναι ακόμα κλειδωμένο»: η οθόνη συγχρονίζεται με τον server.
+const LOCKED_CODES = ['EVIDENCE_LOCKED', 'STAGE_LOCKED', 'PREREQUISITE_NOT_SOLVED']
+// Στο ημερολόγιο, το EVIDENCE_NOT_REVEALED σημαίνει ότι η οθόνη έδειχνε στοιχείο που ο server δεν θεωρεί αποκαλυμμένο.
+const JOURNAL_SYNC_CODES = [...LOCKED_CODES, 'EVIDENCE_NOT_REVEALED']
+const COLLAB_POLL_INTERVAL_MS = 10000
+
+// Το key κάνει κάθε αποστολή ξεχωριστό στιγμιότυπο: όταν αλλάζει το id δεν μένει
+// κανένα state (ούτε περιεχόμενο) της προηγούμενης οθόνης.
 export default function MissionPage() {
   const { id } = useParams()
+  return <MissionScreen key={id} id={id} />
+}
 
-  // Το id της session που δείχνει η σελίδα αυτή τη στιγμή (null μετά το unmount).
-  // Μια απάντηση που έρχεται αργά για άλλο id αγνοείται, ώστε να μη γράφει σε λάθος state.
-  const currentId = useRef(id)
+function MissionScreen({ id }) {
+  const alive = useRef(true)
+  const locked = useRef(false)
   useEffect(() => {
-    currentId.current = id
-    return () => { currentId.current = null }
-  }, [id])
+    alive.current = true
+    return () => { alive.current = false }
+  }, [])
+  const live = useCallback(() => alive.current && !locked.current, [])
 
   const [session, setSession] = useState(null)
+  const sessionRef = useRef(null)
   const [routes, setRoutes] = useState([])
   const [routesError, setRoutesError] = useState('')
-  const [content, setContent] = useState({ stages: [], evidences: [] })
+  const [content, setContent] = useState(emptyContent)
   const [contentError, setContentError] = useState('')
+  const [collabStatuses, setCollabStatuses] = useState({})
+  const [collabError, setCollabError] = useState('')
+  const [syncError, setSyncError] = useState('') // αποτυχημένη ανανέωση: σβήνει με την επόμενη επιτυχημένη
+  const [refreshing, setRefreshing] = useState(false)
   const [openEvidenceIds, setOpenEvidenceIds] = useState(() => new Set())
   const [inspectingId, setInspectingId] = useState(null)
   const [selectedPuzzleId, setSelectedPuzzleId] = useState('')
   const [entries, setEntries] = useState([])
   const [usernames, setUsernames] = useState({})
   const [loading, setLoading] = useState(true)
-  const [pageError, setPageError] = useState('') // 403/404 κ.λπ.: δεν δείχνουμε την οθόνη
+  const [pageError, setPageError] = useState('')
   const [journalLoading, setJournalLoading] = useState(false)
   const [journalError, setJournalError] = useState('')
   const [actionError, setActionError] = useState('')
   const [addingId, setAddingId] = useState(null)
   const [combining, setCombining] = useState(false)
 
+  const lockScreen = useCallback(message => {
+    locked.current = true
+    sessionRef.current = null
+    setSession(null)
+    setRoutes([])
+    setRoutesError('')
+    setContent(emptyContent())
+    setContentError('')
+    setCollabStatuses({})
+    setCollabError('')
+    setSyncError('')
+    setOpenEvidenceIds(new Set())
+    setSelectedPuzzleId('')
+    setEntries([])
+    setUsernames({})
+    setJournalError('')
+    setActionError('')
+    setPageError(message)
+    setLoading(false)
+  }, [])
+
+  const denyIfNotMember = useCallback(err => {
+    if (err?.code !== 'NOT_A_MEMBER') return false
+    if (alive.current) lockScreen(err.message)
+    return true
+  }, [lockScreen])
+
   const loadSession = useCallback(async () => {
     const s = await sessionsApi.getSession(id)
-    if (currentId.current !== id) return null
+    if (!live()) return null
+    sessionRef.current = s
     setSession(s)
+    setSyncError('')
     return s
-  }, [id])
+  }, [id, live])
 
-  // Οι διαδρομές είναι δευτερεύουσες: αν αποτύχουν, δείχνουμε μήνυμα μόνο στο πάνελ τους.
   const loadRoutes = useCallback(async () => {
     try {
       const data = await sessionsApi.getRoutes(id)
-      if (currentId.current !== id) return
+      if (!live()) return
       setRoutes(data)
       setRoutesError('')
     } catch (err) {
-      if (currentId.current === id) setRoutesError(err.message)
+      if (denyIfNotMember(err)) return
+      if (live()) setRoutesError(err.message)
     }
-  }, [id])
+  }, [id, live, denyIfNotMember])
 
-  // Γρίφοι ανά διαδρομή και περιεχόμενο των αποκαλυμμένων στοιχείων.
-  // Δευτερεύον κι αυτό: αν αποτύχει, το μήνυμα φαίνεται μόνο στο πάνελ των γρίφων.
-  const loadContent = useCallback(async () => {
+  // Το /content λέει ποιοι γρίφοι είναι συνεργατικοί. Η κατάστασή τους έρχεται από το status endpoint.
+  const loadCollaborative = useCallback(async stages => {
+    const ids = stages.flatMap(st => st.puzzles)
+      .filter(p => p.puzzleType === 'collaborative' && !p.locked)
+      .map(p => p.puzzleId)
+    const results = await Promise.allSettled(ids.map(pid => sessionsApi.getCollaborativeStatus(id, pid)))
+    if (!live()) return
+    const failed = results.find(r => r.status === 'rejected')
+    if (failed && denyIfNotMember(failed.reason)) return
+    setCollabError(failed ? 'Η κατάσταση συνεργασίας δεν φορτώθηκε.' : '')
+    setCollabStatuses(prev => {
+      const next = { ...prev }
+      results.forEach((r, i) => { if (r.status === 'fulfilled' && r.value) next[ids[i]] = r.value })
+      return next
+    })
+  }, [id, live, denyIfNotMember])
+
+  const loadContent = useCallback(async (s = sessionRef.current) => {
     try {
       const data = await sessionsApi.getContent(id)
-      if (currentId.current !== id) return
-      setContent(data)
+      if (!live()) return
+      const safe = sanitizeContent(data, s)
+      setContent(safe)
+      const ids = new Set(safe.evidences.map(e => e.evidenceId))
+      setOpenEvidenceIds(prev => new Set([...prev].filter(x => ids.has(x))))
       setContentError('')
+      await loadCollaborative(safe.stages)
     } catch (err) {
-      if (currentId.current === id) setContentError(err.message)
+      if (denyIfNotMember(err)) return
+      if (live()) setContentError(err.message)
     }
-  }, [id])
+  }, [id, live, denyIfNotMember, loadCollaborative])
 
   const loadJournal = useCallback(async () => {
     setJournalLoading(true)
     try {
       const data = await sessionsApi.getJournal(id)
-      if (currentId.current !== id) return
+      if (!live()) return
       setEntries(data)
       setJournalError('')
     } catch (err) {
-      if (currentId.current === id) setJournalError(err.message)
+      if (denyIfNotMember(err)) return
+      if (live()) setJournalError(err.message)
     } finally {
-      if (currentId.current === id) setJournalLoading(false)
+      if (live()) setJournalLoading(false)
     }
-  }, [id])
+  }, [id, live, denyIfNotMember])
+
+  const refresh = useCallback(async () => {
+    const s = await loadSession()
+    if (!s) return
+    await Promise.all([loadRoutes(), loadContent(s)])
+  }, [loadSession, loadRoutes, loadContent])
+
+  const resync = useCallback(async () => {
+    try {
+      await refresh()
+    } catch (err) {
+      if (!denyIfNotMember(err)) setSyncError(`Η οθόνη δεν ανανεώθηκε. ${err.message}`)
+    }
+  }, [refresh, denyIfNotMember])
+
+  // Χειροκίνητη ανανέωση: το κουμπί μένει ανενεργό όσο τρέχει.
+  const refreshManually = async () => {
+    setRefreshing(true)
+    await resync()
+    if (live()) setRefreshing(false)
+  }
 
   useEffect(() => {
     let active = true
@@ -91,19 +180,33 @@ export default function MissionPage() {
       try {
         const s = await loadSession()
         if (!active || !s) return
-        // τα ονόματα των μελών είναι δευτερεύοντα: αν αποτύχουν, δείχνουμε «άγνωστο μέλος»
         teamsApi.getMembers(s.teamId)
-            .then(members => active && setUsernames(Object.fromEntries(members.map(m => [m.userId, m.username]))))
-            .catch(() => {})
-        await Promise.all([loadRoutes(), loadContent(), loadJournal()])
+          .then(members => active && live() && setUsernames(Object.fromEntries(members.map(m => [m.userId, m.username]))))
+          .catch(() => {})
+        await Promise.all([loadRoutes(), loadContent(s), loadJournal()])
       } catch (err) {
-        if (active) setPageError(err.message)
+        if (!active) return
+        if (denyIfNotMember(err)) return
+        if (live()) setPageError(err.message)
       } finally {
-        if (active) setLoading(false)
+        if (active && alive.current) setLoading(false)
       }
     })()
     return () => { active = false }
-  }, [loadSession, loadRoutes, loadContent, loadJournal])
+  }, [loadSession, loadRoutes, loadContent, loadJournal, denyIfNotMember, live])
+
+  const completed = session?.status === 'COMPLETED'
+
+  // Περιοδική ανανέωση χωρίς WebSockets όσο υπάρχει ανοιχτός συνεργατικός γρίφος.
+  // Και πριν δώσει κανείς κομμάτι, ώστε ο συνεργάτης να βλέπει ότι τον περιμένουν.
+  // Βασίζεται στο /content, ώστε να συνεχίζει και όταν αποτύχει το status endpoint.
+  const hasOpenCollab = content.stages.some(st =>
+    st.puzzles.some(p => p.puzzleType === 'collaborative' && !p.locked && !p.solved))
+  useEffect(() => {
+    if (completed || !hasOpenCollab) return
+    const timer = setInterval(resync, COLLAB_POLL_INTERVAL_MS)
+    return () => clearInterval(timer)
+  }, [completed, hasOpenCollab, resync])
 
   const addToJournal = async evidenceId => {
     setActionError('')
@@ -112,10 +215,12 @@ export default function MissionPage() {
       await sessionsApi.addJournalEntry(id, evidenceId)
       await loadJournal()
     } catch (err) {
+      if (denyIfNotMember(err)) return
       setActionError(err.message)
-      if (err.code === 'EVIDENCE_ALREADY_IN_JOURNAL') await loadJournal() // κάποιος άλλος πρόλαβε
+      if (err.code === 'EVIDENCE_ALREADY_IN_JOURNAL') await loadJournal()
+      if (JOURNAL_SYNC_CODES.includes(err.code)) await resync()
     } finally {
-      setAddingId(null)
+      if (live()) setAddingId(null)
     }
   }
 
@@ -124,14 +229,22 @@ export default function MissionPage() {
     setCombining(true)
     try {
       const prevUnlocked = new Set(session?.unlockedStageIds ?? [])
-      const updatedSession = await sessionsApi.combineJournalEntries(id, { evidenceIds })
+      let updatedSession
+      try {
+        updatedSession = await sessionsApi.combineJournalEntries(id, { evidenceIds })
+      } catch (err) {
+        if (!denyIfNotMember(err) && JOURNAL_SYNC_CODES.includes(err.code)) await resync()
+        throw err
+      }
       const nextUnlocked = updatedSession?.unlockedStageIds ?? []
       const newlyUnlocked = nextUnlocked.filter(stageId => !prevUnlocked.has(stageId))
 
       try {
-        await Promise.all([loadJournal(), loadSession(), loadRoutes(), loadContent()])
+        await Promise.all([loadJournal(), refresh()])
       } catch (err) {
-        setActionError(`Ο συνδυασμός καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
+        if (!denyIfNotMember(err)) {
+          setActionError(`Ο συνδυασμός καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
+        }
       }
 
       if (newlyUnlocked.length > 0) {
@@ -139,28 +252,42 @@ export default function MissionPage() {
       }
       return 'Ο συνδυασμός ολοκληρώθηκε.'
     } finally {
-      if (currentId.current === id) setCombining(false)
+      if (live()) setCombining(false)
     }
   }
 
   const submitAnswer = async (puzzleId, answer) => {
-    await sessionsApi.submitAnswer(id, puzzleId, answer) // σφάλμα εδώ: το δείχνει η φόρμα
-    // Από εδώ και κάτω η απάντηση έχει γίνει δεκτή. Αν αποτύχει μόνο η ανανέωση,
-    // δεν είναι σφάλμα της φόρμας (αλλιώς μια νέα υποβολή θα έδινε PUZZLE_ALREADY_SOLVED).
+    let result
+    try {
+      result = await sessionsApi.submitAnswer(id, puzzleId, answer)
+    } catch (err) {
+      if (!denyIfNotMember(err) && LOCKED_CODES.includes(err.code)) await resync()
+      throw err
+    }
+
+    if (result?.state === 'WAITING_FOR_PARTNER') {
+      setCollabStatuses(prev => ({ ...prev, [puzzleId]: result }))
+    }
+
     setActionError('')
     try {
-      await Promise.all([loadSession(), loadRoutes(), loadContent()])
+      await refresh()
     } catch (err) {
-      setActionError(`Η απάντηση καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
+      if (!denyIfNotMember(err)) {
+        setActionError(`Η απάντηση καταχωρήθηκε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
+      }
     }
+    return result
   }
 
-  const completed = session?.status === 'COMPLETED'
+  const closeEvidence = evidenceId => {
+    setOpenEvidenceIds(prev => {
+      const next = new Set(prev)
+      next.delete(evidenceId)
+      return next
+    })
+  }
 
-  // Άνοιγμα στοιχείου: καλεί το POST /inspect. Το 409 ALREADY_REVEALED σημαίνει ότι το στοιχείο
-  // είναι ήδη αποκαλυμμένο, άρα απλώς το ανοίγουμε. Κάθε άλλο σφάλμα (π.χ. 403 EVIDENCE_LOCKED)
-  // δείχνει μήνυμα και το περιεχόμενο δεν ανοίγει. Σε ολοκληρωμένη αποστολή δεν καλούμε το API
-  // (η μηχανή το απορρίπτει) και το στοιχείο ανοίγει μόνο για ανάγνωση.
   const openEvidence = async evidenceId => {
     setActionError('')
     setInspectingId(evidenceId)
@@ -175,81 +302,102 @@ export default function MissionPage() {
       setOpenEvidenceIds(prev => new Set(prev).add(evidenceId))
       if (!completed) {
         try {
-          await Promise.all([loadSession(), loadRoutes(), loadContent()])
+          await refresh()
         } catch (err) {
-          setActionError(`Το στοιχείο άνοιξε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
+          if (!denyIfNotMember(err)) {
+            setActionError(`Το στοιχείο άνοιξε, αλλά η οθόνη δεν ανανεώθηκε. ${err.message}`)
+          }
         }
       }
     } catch (err) {
+      if (denyIfNotMember(err)) return
       setActionError(err.message)
+      if (LOCKED_CODES.includes(err.code)) {
+        closeEvidence(evidenceId)
+        await resync()
+      }
     } finally {
-      setInspectingId(null)
+      if (live()) setInspectingId(null)
     }
   }
 
-  const closeEvidence = evidenceId => {
-    setOpenEvidenceIds(prev => {
-      const next = new Set(prev)
-      next.delete(evidenceId)
-      return next
-    })
-  }
-
   if (loading) return <p>Φόρτωση αποστολής...</p>
-  if (pageError) {
+  if (pageError || !session) {
     return (
-        <main>
-          <p role="alert">{pageError}</p>
-          <Link to="/teams">Πίσω στις ομάδες μου</Link>
-        </main>
+      <main>
+        <p role="alert">{pageError}</p>
+        <Link to="/teams">Πίσω στις ομάδες μου</Link>
+      </main>
     )
   }
 
   const inJournalIds = new Set(entries.map(e => e.evidenceId))
   const evidenceTitles = Object.fromEntries(
-      (content.evidences ?? []).map(ev => [ev.evidenceId, ev.title]),
+    content.evidences.map(ev => [ev.evidenceId, ev.title]),
   )
+  const collabEntries = Object.entries(collabStatuses)
 
   return (
-      <main>
-        <Link to={`/teams/${session.teamId}`}>← Πίσω στην ομάδα</Link>
-        <h1>Αποστολή: {session.missionId}</h1>
-        {completed && <p role="status">Η αποστολή ολοκληρώθηκε.</p>}
-        {actionError && <p role="alert">{actionError}</p>}
+    <main>
+      <Link to={`/teams/${session.teamId}`}>← Πίσω στην ομάδα</Link>
+      <h1>Αποστολή: {session.missionId}</h1>
+      {completed && <p role="status">Η αποστολή ολοκληρώθηκε.</p>}
+      {(syncError || actionError) && <p role="alert">{syncError || actionError}</p>}
 
-        <RoutesPanel
-            routes={routes}
-            routesError={routesError}
-            session={session}
-            inJournalIds={inJournalIds}
-            onAddToJournal={addToJournal}
-            addingId={addingId}
-            readOnly={completed}
+      <RoutesPanel
+        routes={routes}
+        routesError={routesError}
+        session={session}
+        inJournalIds={inJournalIds}
+        onAddToJournal={addToJournal}
+        addingId={addingId}
+        readOnly={completed}
+      />
+      <PuzzlesPanel
+        stages={content.stages}
+        error={contentError}
+        onSelectPuzzle={setSelectedPuzzleId}
+        readOnly={completed}
+      />
+      {collabError && (
+        <div role="alert">
+          <p>{collabError}</p>
+          <button type="button" onClick={refreshManually} disabled={refreshing}>
+            {refreshing ? 'Ανανέωση...' : 'Δοκίμασε ξανά'}
+          </button>
+        </div>
+      )}
+      {collabEntries.map(([puzzleId, status]) => (
+        <CollaborativeStatus
+          key={puzzleId}
+          status={status}
+          onRefresh={completed ? undefined : refreshManually}
+          refreshing={refreshing}
         />
-        <PuzzlesPanel
-            stages={content.stages}
-            error={contentError}
-            onSelectPuzzle={setSelectedPuzzleId}
-            readOnly={completed}
-        />
-        <EvidencePanel
-            evidences={content.evidences}
-            openIds={openEvidenceIds}
-            inspectingId={inspectingId}
-            onOpen={openEvidence}
-            onClose={closeEvidence}
-        />
-        <AnswerForm onSubmit={submitAnswer} disabled={completed} selectedPuzzleId={selectedPuzzleId} />
-        <JournalPanel
-            entries={entries}
-            usernames={usernames}
-            evidenceTitles={evidenceTitles}
-            loading={journalLoading}
-            error={journalError}
-            onRefresh={loadJournal}
-            onCombine={completed ? undefined : combineJournalEntries}
-            combining={combining}
-        />
-      </main>
+      ))}
+      <EvidencePanel
+        evidences={content.evidences}
+        openIds={openEvidenceIds}
+        inspectingId={inspectingId}
+        onOpen={openEvidence}
+        onClose={closeEvidence}
+      />
+      <AnswerForm
+        onSubmit={submitAnswer}
+        disabled={completed}
+        selectedPuzzleId={selectedPuzzleId}
+        collaborativeStatuses={collabStatuses}
+      />
+      <JournalPanel
+        entries={entries}
+        usernames={usernames}
+        evidenceTitles={evidenceTitles}
+        loading={journalLoading}
+        error={journalError}
+        onRefresh={loadJournal}
+        onCombine={completed ? undefined : combineJournalEntries}
+        combining={combining}
+      />
+    </main>
   )
 }

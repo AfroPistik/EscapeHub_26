@@ -7,7 +7,6 @@ import com.team.mission.api.Rejected;
 import com.team.mission.api.RejectionReason;
 import com.team.mission.fixture.VillaDiodatiFixture;
 import com.team.mission.model.MissionDefinition;
-import com.team.mission.model.Status;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;
@@ -64,19 +63,12 @@ class VillaDiodatiFinalStageTest {
         assertThat(before).isEqualTo(solve(engine, definition, engine.initialState(definition), P_LETTER));
     }
 
-    /**
-     * E9: το τελικό στάδιο αυτής της αποστολής δεν έχει γρίφο, οπότε η αποστολή ολοκληρώνεται
-     * μόλις ξεκλειδώσει (πριν: STAGE_ALREADY_UNLOCKED). Μετά την ολοκλήρωση καμία ενέργεια δεν γίνεται δεκτή.
-     */
     @Test
-    void missionCompletesWhenTheFinalStageUnlocksAndRejectsFurtherCombining() {
+    void combiningAfterCompletionIsRejectedAsNotActive() {
         MissionState state = engine.initialState(definition);
         for (String puzzleId : ROUTE_PUZZLES) {
             state = solve(engine, definition, state, puzzleId);
         }
-
-        assertThat(state.unlockedStageIds()).contains(STAGE_FINAL);
-        assertThat(state.status()).isEqualTo(Status.COMPLETED);
 
         var result = engine.apply(definition, state, combineAll);
 
