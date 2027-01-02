@@ -85,6 +85,11 @@ export default function JournalPanel({
                 </button>
             </div>
 
+                 <p>
+                          Το ημερολόγιο είναι κοινό για όλη την ομάδα. Προσθέστε εδώ όσα βρίσκετε από τη λίστα «Στοιχεία».
+                          Νέα στάδια ανοίγουν μόλις βρεθούν όλα τα στοιχεία που χρειάζονται.
+                   </p>
+
             {showInitialLoading && <p>Φόρτωση ημερολογίου...</p>}
             {error && <p role="alert">{error}</p>}
             {!showInitialLoading && entries.length === 0 && <p>Το ημερολόγιο είναι κενό.</p>}

@@ -98,7 +98,7 @@ describe('MissionPage collaborative waiting flow (#268)', () => {
 
     expect(await screen.findByText(/Περιμένει συνεργάτη \(1\/2 κομμάτια\)/i)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /Απάντηση στον γρίφο puzzle-collab-cipher-lock/i }))
+    await user.click(screen.getByRole('button', { name: /Απάντηση: Στάδιο Βιβλίου – Γρίφος 1/i }))
     await user.type(screen.getByRole('textbox', { name: 'Απάντηση' }), 'PART_A:1816')
 
     const submitBtn = screen.getByRole('button', { name: /Υποβολή/i })
@@ -144,12 +144,12 @@ describe('MissionPage collaborative waiting flow (#268)', () => {
     renderMission()
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: /Απάντηση στον γρίφο puzzle-collab-cipher-lock/i }))
+    await user.click(await screen.findByRole('button', { name: /Απάντηση: Στάδιο Βιβλίου – Γρίφος 1/i }))
     expect(screen.getByText(/Περιμένει τη δική σου συνεισφορά/i)).toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: 'Απάντηση' }), 'PART_B:MS')
     await user.click(screen.getByRole('button', { name: /Υποβολή/i }))
 
-    expect(await screen.findByText('Η κρύπτη')).toBeInTheDocument()
+    expect((await screen.findAllByText('Η κρύπτη'))[0]).toBeInTheDocument()
     expect(screen.queryByText(/Περιμένει/i)).not.toBeInTheDocument()
   })
 
@@ -164,7 +164,7 @@ describe('MissionPage collaborative waiting flow (#268)', () => {
     await tick(10000)
 
     expect(screen.queryByText(/Περιμένει συνεργάτη/i)).not.toBeInTheDocument()
-    expect(screen.getByText('Η κρύπτη')).toBeInTheDocument()
+    expect(screen.getAllByText('Η κρύπτη')[0]).toBeInTheDocument()
   })
 
   it('το μήνυμα αποτυχημένης ανανέωσης σβήνει με την επόμενη επιτυχημένη', async () => {
@@ -202,7 +202,7 @@ describe('MissionPage collaborative waiting flow (#268)', () => {
     const user = userEvent.setup()
 
     expect(await screen.findByText(/Περιμένει τη δική σου συνεισφορά/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Απάντηση στον γρίφο puzzle-collab-cipher-lock/i }))
+    await user.click(screen.getByRole('button', { name: /Απάντηση: Στάδιο Βιβλίου – Γρίφος 1/i }))
     await user.type(screen.getByRole('textbox', { name: 'Απάντηση' }), 'PART_B:MS')
 
     expect(screen.getByRole('button', { name: /Υποβολή/i })).toBeEnabled()

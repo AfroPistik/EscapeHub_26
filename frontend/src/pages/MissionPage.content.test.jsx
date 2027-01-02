@@ -78,16 +78,16 @@ describe('MissionPage: γρίφοι ανά διαδρομή και άνοιγμ�
   it('γρίφος με προαπαιτούμενο που δεν έχει λυθεί εμφανίζεται κλειδωμένος, χωρίς κουμπί απάντησης', async () => {
     renderPage()
     const panel = (await screen.findByRole('heading', { name: 'Γρίφοι ανά διαδρομή' })).closest('section')
-    expect(within(panel).getByText(/portrait-spouse \(κλειδωμένος γρίφος\) — λύσε πρώτα: portrait-identify/)).toBeInTheDocument()
-    expect(within(panel).queryByRole('button', { name: 'Απάντηση στον γρίφο portrait-spouse' })).not.toBeInTheDocument()
-    expect(within(panel).getByRole('button', { name: 'Απάντηση στον γρίφο portrait-identify' })).toBeInTheDocument()
+    expect(within(panel).getByText(/Γρίφος 2 \(κλειδωμένος\) — λύσε πρώτα: Διαδρομή Πορτρέτου – Γρίφος 1/)).toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Απάντηση: Διαδρομή Πορτρέτου – Γρίφος 2' })).not.toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'Απάντηση: Διαδρομή Πορτρέτου – Γρίφος 1' })).toBeInTheDocument()
   })
 
   it('το κουμπί «Απάντηση» βάζει τον κωδικό του γρίφου στη φόρμα', async () => {
     renderPage()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Απάντηση στον γρίφο portrait-identify' }))
-    expect(screen.getByLabelText('Κωδικός γρίφου')).toHaveValue('portrait-identify')
+    await user.click(await screen.findByRole('button', { name: 'Απάντηση: Διαδρομή Πορτρέτου – Γρίφος 1' }))
+    expect(screen.getByLabelText('Γρίφος')).toHaveValue('portrait-identify')
   })
 
   it('κλειδωμένο στάδιο (403 STAGE_LOCKED) στην υποβολή δείχνει το μήνυμα κλειδώματος', async () => {
@@ -95,7 +95,7 @@ describe('MissionPage: γρίφοι ανά διαδρομή και άνοιγμ�
       new ApiError(403, { code: 'STAGE_LOCKED', message: 'Puzzle stage is locked' }))
     renderPage()
     const user = userEvent.setup()
-    await user.type(await screen.findByLabelText('Κωδικός γρίφου'), 'final-puzzle')
+    await user.selectOptions(await screen.findByLabelText('Γρίφος'), 'portrait-identify')
     await user.type(screen.getByLabelText('Απάντηση'), 'x')
     await user.click(screen.getByRole('button', { name: 'Υποβολή' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Αυτό το στάδιο είναι ακόμα κλειδωμένο.'))
@@ -106,12 +106,12 @@ describe('MissionPage: γρίφοι ανά διαδρομή και άνοιγμ�
     sessionsApi.getContent.mockResolvedValueOnce(CONTENT).mockResolvedValue(CONTENT_AFTER)
     renderPage()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Απάντηση στον γρίφο portrait-identify' }))
+    await user.click(await screen.findByRole('button', { name: 'Απάντηση: Διαδρομή Πορτρέτου – Γρίφος 1' }))
     await user.type(screen.getByLabelText('Απάντηση'), 'Mary Shelley')
     await user.click(screen.getByRole('button', { name: 'Υποβολή' }))
     expect(await screen.findByText(/Ποιος ήταν ο σύζυγός της;/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Απάντηση στον γρίφο portrait-spouse' })).toBeInTheDocument()
-    expect(screen.queryByText(/κλειδωμένος γρίφος/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Απάντηση: Διαδρομή Πορτρέτου – Γρίφος 2' })).toBeInTheDocument()
+    expect(screen.queryByText(/\(κλειδωμένος\)/)).not.toBeInTheDocument()
   })
 
   it('το περιεχόμενο του στοιχείου δεν φαίνεται πριν το ανοίξεις', async () => {

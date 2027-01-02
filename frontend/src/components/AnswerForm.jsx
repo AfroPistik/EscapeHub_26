@@ -14,6 +14,7 @@ export default function AnswerForm({
   disabled = false,
   selectedPuzzleId = '',
   collaborativeStatuses = {},
+  options = [],
 }) {
   const [puzzleId, setPuzzleId] = useState(selectedPuzzleId)
   const [answer, setAnswer] = useState('')
@@ -38,7 +39,7 @@ export default function AnswerForm({
       return setError('Αυτός ο γρίφος έχει ήδη λυθεί.')
     }
     if (!puzzleId.trim() || !answer.trim()) {
-      return setError('Συμπλήρωσε τον κωδικό γρίφου και την απάντηση.')
+      return setError('Συμπλήρωσε τον γρίφο και την απάντηση.')
     }
     if (alreadyContributed) {
       return setError('Έχεις ήδη δώσει το κομμάτι σου. Περίμενε συνεργάτη.')
@@ -59,15 +60,34 @@ export default function AnswerForm({
     <section aria-labelledby="answer-title">
       <h2 id="answer-title">Απάντηση γρίφου</h2>
       <form onSubmit={submit} noValidate>
-        <div>
-          <label htmlFor="puzzle-id">Κωδικός γρίφου</label>{' '}
-          <input
-            id="puzzle-id"
-            value={puzzleId}
-            onChange={e => setPuzzleId(e.target.value)}
-            disabled={busy || disabled}
-          />
-        </div>
+                  <div>
+                    {options.length > 0 ? (
+                      <>
+                        <label htmlFor="puzzle-id">Γρίφος</label>{' '}
+                        <select
+                          id="puzzle-id"
+                          value={options.some(o => o.id === puzzleId) ? puzzleId : ''}
+                          onChange={e => setPuzzleId(e.target.value)}
+                          disabled={busy || disabled}
+                        >
+                          <option value="">-- Επίλεξε γρίφο --</option>
+                          {options.map(o => (
+                            <option key={o.id} value={o.id}>{o.label}</option>
+                          ))}
+                        </select>
+                      </>
+                    ) : (
+                      <>
+                        <label htmlFor="puzzle-id">Κωδικός γρίφου</label>{' '}
+                        <input
+                          id="puzzle-id"
+                          value={puzzleId}
+                          onChange={e => setPuzzleId(e.target.value)}
+                          disabled={busy || disabled}
+                        />
+                      </>
+                    )}
+                  </div>
         <div>
           <label htmlFor="puzzle-answer">Απάντηση</label>{' '}
           <input
