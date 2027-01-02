@@ -3,6 +3,7 @@ import ProgressBar from './ProgressBar'
 // T1: διαδρομές, πρόοδος και στοιχεία της αποστολής.
 export default function RoutesPanel({
   routes, routesError, session, inJournalIds, onAddToJournal, addingId, readOnly = false,
+  evidenceTitles = {}, puzzleLabels = {},
 }) {
   const percent = session.progressPercent
 
@@ -37,7 +38,7 @@ export default function RoutesPanel({
             const added = inJournalIds.has(evId)
             return (
               <li key={evId}>
-                {evId}{' '}
+                  {evidenceTitles[evId] ?? evId}{' '}
                 <button
                   type="button"
                   onClick={() => onAddToJournal(evId)}
@@ -56,7 +57,7 @@ export default function RoutesPanel({
         <p>Δεν έχει λυθεί κανένας γρίφος ακόμα.</p>
       ) : (
         <ul>
-          {session.solvedPuzzleIds.map(pid => <li key={pid}>{pid} ✓</li>)}
+            {session.solvedPuzzleIds.map(pid => <li key={pid}>{puzzleLabels[pid] ?? pid} ✓</li>)}
         </ul>
       )}
     </section>

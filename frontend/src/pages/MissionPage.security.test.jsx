@@ -86,12 +86,12 @@ describe('403 NOT_A_MEMBER', () => {
   it('σε υποβολή απάντησης αδειάζει την οθόνη', async () => {
     renderPage()
     const user = userEvent.setup()
-    await user.type(await screen.findByLabelText('Κωδικός γρίφου'), 'portrait-identify')
+    await user.selectOptions(await screen.findByLabelText('Γρίφος'), 'portrait-identify')
     await user.type(screen.getByLabelText('Απάντηση'), 'Mary')
     sessionsApi.submitAnswer.mockRejectedValue(forbidden('NOT_A_MEMBER'))
     await user.click(screen.getByRole('button', { name: 'Υποβολή' }))
     expect(await screen.findByText('Δεν είσαι μέλος της ομάδας αυτής της αποστολής.')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Κωδικός γρίφου')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Γρίφος')).not.toBeInTheDocument()
     expect(screen.queryByText(/Ποια είναι η γυναίκα του πορτρέτου/)).not.toBeInTheDocument()
   })
 
@@ -128,7 +128,7 @@ describe('περιεχόμενο που δεν έχει αποκαλυφθεί',
       ],
     })
     const { container } = renderPage()
-    await screen.findByText(/portrait-spouse \(κλειδωμένος γρίφος\)/)
+    await screen.findByText(/Γρίφος 2 \(κλειδωμένος\)/)
     expect(container.textContent).not.toContain('ΚΡΥΦΗ ΠΕΡΙΓΡΑΦΗ')
     expect(container.textContent).not.toContain('ΚΡΥΦΟ ΣΤΑΔΙΟ')
     expect(container.textContent).not.toContain('ΚΡΥΦΟ ΣΤΟΙΧΕΙΟ')
@@ -175,7 +175,7 @@ describe('EVIDENCE_LOCKED και STAGE_LOCKED', () => {
   it('STAGE_LOCKED στην υποβολή: η φόρμα δείχνει μήνυμα και η λίστα γρίφων ξαναφορτώνεται', async () => {
     renderPage()
     const user = userEvent.setup()
-    await user.type(await screen.findByLabelText('Κωδικός γρίφου'), 'portrait-identify')
+    await user.selectOptions(await screen.findByLabelText('Γρίφος'), 'portrait-identify')
     await user.type(screen.getByLabelText('Απάντηση'), 'Mary')
     sessionsApi.submitAnswer.mockRejectedValue(forbidden('STAGE_LOCKED'))
     sessionsApi.getSession.mockResolvedValue({ ...SESSION, unlockedStageIds: [] })

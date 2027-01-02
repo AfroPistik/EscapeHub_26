@@ -14,6 +14,7 @@ export default function AnswerForm({
   disabled = false,
   selectedPuzzleId = '',
   collaborativeStatuses = {},
+  options = null,
 }) {
   const [puzzleId, setPuzzleId] = useState(selectedPuzzleId)
   const [answer, setAnswer] = useState('')
@@ -26,7 +27,11 @@ export default function AnswerForm({
     if (selectedPuzzleId) setPuzzleId(selectedPuzzleId)
   }, [selectedPuzzleId])
 
-  const collaborativeStatus = collaborativeStatuses[puzzleId.trim()]
+  // Με λίστα, ισχύει μόνο γρίφος που υπάρχει ακόμα σε αυτήν.
+  const currentId = !options || options.some(o => o.id === puzzleId) ? puzzleId.trim() : ''
+  const noOpenPuzzle = options?.length === 0
+
+  const collaborativeStatus = collaborativeStatuses[currentId]
   const isSolved = collaborativeStatus?.state === 'SOLVED'
   const alreadyContributed = !isSolved && Boolean(collaborativeStatus?.myPartId)
 
@@ -37,15 +42,15 @@ export default function AnswerForm({
     if (isSolved) {
       return setError('Αυτός ο γρίφος έχει ήδη λυθεί.')
     }
-    if (!puzzleId.trim() || !answer.trim()) {
-      return setError('Συμπλήρωσε τον κωδικό γρίφου και την απάντηση.')
+    if (!currentId || !answer.trim()) {
+      return setError('Συμπλήρωσε τον γρίφο και την απάντηση.')
     }
     if (alreadyContributed) {
       return setError('Έχεις ήδη δώσει το κομμάτι σου. Περίμενε συνεργάτη.')
     }
     setBusy(true)
     try {
-      const result = await onSubmit(puzzleId.trim(), answer.trim())
+      const result = await onSubmit(currentId, answer.trim())
       setSuccess(successMessage(result))
       setAnswer('')
     } catch (err) {
@@ -60,13 +65,34 @@ export default function AnswerForm({
       <h2 id="answer-title">Απάντηση γρίφου</h2>
       <form onSubmit={submit} noValidate>
         <div>
-          <label htmlFor="puzzle-id">Κωδικός γρίφου</label>{' '}
-          <input
-            id="puzzle-id"
-            value={puzzleId}
-            onChange={e => setPuzzleId(e.target.value)}
-            disabled={busy || disabled}
-          />
+          {!options ? (
+            <>
+              <label htmlFor="puzzle-id">Κωδικός γρίφου</label>{' '}
+              <input
+                id="puzzle-id"
+                value={puzzleId}
+                onChange={e => setPuzzleId(e.target.value)}
+                disabled={busy || disabled}
+              />
+            </>
+          ) : noOpenPuzzle ? (
+            <p>Δεν υπάρχει ανοιχτός γρίφος.</p>
+          ) : (
+            <>
+              <label htmlFor="puzzle-id">Γρίφος</label>{' '}
+              <select
+                id="puzzle-id"
+                value={currentId}
+                onChange={e => setPuzzleId(e.target.value)}
+                disabled={busy || disabled}
+              >
+                <option value="">-- Επίλεξε γρίφο --</option>
+                {options.map(o => (
+                  <option key={o.id} value={o.id}>{o.label}</option>
+                ))}
+              </select>
+            </>
+          )}
         </div>
         <div>
           <label htmlFor="puzzle-answer">Απάντηση</label>{' '}
@@ -79,7 +105,7 @@ export default function AnswerForm({
         </div>
         {error && <p role="alert">{error}</p>}
         {success && <p role="status">{success}</p>}
-        <button type="submit" disabled={busy || disabled || isSolved || alreadyContributed}>
+        <button type="submit" disabled={busy || disabled || isSolved || alreadyContributed || noOpenPuzzle}>
           {busy ? 'Έλεγχος...' : 'Υποβολή'}
         </button>
       </form>

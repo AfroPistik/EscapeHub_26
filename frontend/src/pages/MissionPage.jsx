@@ -9,6 +9,8 @@ import JournalPanel from '../components/JournalPanel'
 import PuzzlesPanel from '../components/PuzzlesPanel'
 import RoutesPanel from '../components/RoutesPanel'
 import { emptyContent, sanitizeContent } from '../security/lockedContent'
+import { missionsApi } from '../api/missionsApi'
+import { buildPuzzleLabels } from '../puzzleLabels'
 
 // Κωδικοί 403 που σημαίνουν «αυτό είναι ακόμα κλειδωμένο»: η οθόνη συγχρονίζεται με τον server.
 const LOCKED_CODES = ['EVIDENCE_LOCKED', 'STAGE_LOCKED', 'PREREQUISITE_NOT_SOLVED']
@@ -196,6 +198,20 @@ function MissionScreen({ id }) {
   }, [loadSession, loadRoutes, loadContent, loadJournal, denyIfNotMember, live])
 
   const completed = session?.status === 'COMPLETED'
+    const [missionTitle, setMissionTitle] = useState('')
+    const missionId = session?.missionId
+    useEffect(() => {
+      if (!missionId) return
+      let active = true
+      Promise.resolve()
+        .then(() => missionsApi.getMissions())
+        .then(list => {
+          const found = Array.isArray(list) && list.find(m => m.id === missionId)
+          if (active && found) setMissionTitle(found.title)
+        })
+        .catch(() => {})
+      return () => { active = false }
+    }, [missionId])
 
   // Περιοδική ανανέωση χωρίς WebSockets όσο υπάρχει ανοιχτός συνεργατικός γρίφος.
   // Και πριν δώσει κανείς κομμάτι, ώστε ο συνεργάτης να βλέπει ότι τον περιμένουν.
@@ -248,7 +264,10 @@ function MissionScreen({ id }) {
       }
 
       if (newlyUnlocked.length > 0) {
-        return `Επιτυχής σύνδεση! Ξεκλείδωσε: ${newlyUnlocked.join(', ')}.`
+        const titles = newlyUnlocked.map(
+          stageId => routes.find(r => r.stageId === stageId)?.title ?? stageId,
+        )
+        return `Επιτυχής σύνδεση! Ξεκλείδωσε: ${titles.join(', ')}.`
       }
       return 'Ο συνδυασμός ολοκληρώθηκε.'
     } finally {
@@ -336,11 +355,16 @@ function MissionScreen({ id }) {
     content.evidences.map(ev => [ev.evidenceId, ev.title]),
   )
   const collabEntries = Object.entries(collabStatuses)
+    const puzzleLabels = buildPuzzleLabels(content.stages)
+    const answerOptions = content.stages
+      .flatMap(st => st.puzzles)
+      .filter(p => !p.solved && !p.locked)
+      .map(p => ({ id: p.puzzleId, label: puzzleLabels[p.puzzleId] }))
 
   return (
     <main>
       <Link to={`/teams/${session.teamId}`}>← Πίσω στην ομάδα</Link>
-      <h1>Αποστολή: {session.missionId}</h1>
+      <h1>Αποστολή: {missionTitle || session.missionId}</h1>
       {completed && <p role="status">Η αποστολή ολοκληρώθηκε.</p>}
       {(syncError || actionError) && <p role="alert">{syncError || actionError}</p>}
 
@@ -352,6 +376,8 @@ function MissionScreen({ id }) {
         onAddToJournal={addToJournal}
         addingId={addingId}
         readOnly={completed}
+        evidenceTitles={evidenceTitles}
+        puzzleLabels={puzzleLabels}
       />
       <PuzzlesPanel
         stages={content.stages}
@@ -387,6 +413,7 @@ function MissionScreen({ id }) {
         disabled={completed}
         selectedPuzzleId={selectedPuzzleId}
         collaborativeStatuses={collabStatuses}
+        options={content.stages.length > 0 ? answerOptions : null}
       />
       <JournalPanel
         entries={entries}

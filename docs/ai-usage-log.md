@@ -61,3 +61,9 @@
 - **Τι προσαρμόστηκε / παρατηρήθηκε:** Το Vitest forks pool εμφάνιζε timeout στα Windows· χρησιμοποιήθηκε `--pool=threads --maxWorkers=1 --no-file-parallelism`.
 - **Επαλήθευση:** `npx vitest run src/pages/MissionPage.collab.test.jsx --pool=threads --maxWorkers=1 --no-file-parallelism` (6/6) και `npm run build` (επιτυχές).
 - **Διορθώσεις μετά το review:** Με AI (Claude) ευθυγραμμίστηκαν η οθόνη, το mock και τα tests με το πραγματικό API (`puzzleType`, status endpoint, `myPartId`). Επαλήθευση: `npm test`, `npm run build`.
+
+## Issue #281 – Πιο καθαρή ροή για τον παίκτη
+- **Branch:** feature/<N>-ui-clear-flow
+- **Σκοπός:** Αλλαγές στο frontend με AI (Claude).
+- **Λανθασμένη πρόταση του AI:** Είπε ότι ο παίκτης πρέπει να συνδέσει στοιχεία για να ανοίξει το τελικό αρχείο. Ο έλεγχος του κώδικα έδειξε ότι ανοίγει αυτόματα.
+- **Επαλήθευση:** npm test, npm run build.

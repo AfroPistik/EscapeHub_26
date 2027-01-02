@@ -63,6 +63,9 @@ export default function TeamDetailPage() {
         <button type="button" onClick={copy}>{copied ? 'Αντιγράφηκε!' : 'Αντιγραφή'}</button>
       </p>
       {error && <p role="alert">{error}</p>}
+            <p>
+              <Link to={`/missions?team=${team.id}`}>Ξεκινήστε ή συνεχίστε αποστολή →</Link>
+            </p>
       <h2>Μέλη ({members.length})</h2>
       <ul>
         {members.map(m => (

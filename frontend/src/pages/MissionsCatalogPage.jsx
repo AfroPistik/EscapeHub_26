@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { missionsApi } from '../api/missionsApi'
 import { teamsApi } from '../api/teamsApi'
@@ -12,6 +12,8 @@ const DIFFICULTY_LABELS = {
 
 export default function MissionsCatalogPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const requestedTeamId = searchParams.get('team')
   const [teams, setTeams] = useState([])
   const [selectedTeamId, setSelectedTeamId] = useState('')
   const [missions, setMissions] = useState([])
@@ -33,7 +35,8 @@ export default function MissionsCatalogPage() {
         setTeams(teamList)
         setMissions(missionList)
         if (teamList.length > 0) {
-          setSelectedTeamId(String(teamList[0].id))
+          const requested = teamList.find(t => String(t.id) === requestedTeamId)
+          setSelectedTeamId(String((requested ?? teamList[0]).id))
         }
       })
       .catch(err => {
@@ -47,7 +50,7 @@ export default function MissionsCatalogPage() {
     return () => {
       active = false
     }
-  }, [])
+   }, [requestedTeamId])
 
   useEffect(() => {
     if (!selectedTeamId) {
