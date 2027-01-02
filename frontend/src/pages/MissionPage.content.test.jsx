@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
+import { missionsApi } from '../api/missionsApi'
 import { sessionsApi } from '../api/sessionsApi'
 import { teamsApi } from '../api/teamsApi'
 import MissionPage from './MissionPage'
@@ -18,6 +19,7 @@ vi.mock('../api/sessionsApi', () => ({
     inspectItem: vi.fn(),
   },
 }))
+vi.mock('../api/missionsApi', () => ({ missionsApi: { getMissions: vi.fn() } }))
 vi.mock('../api/teamsApi', () => ({ teamsApi: { getMembers: vi.fn() } }))
 
 const SESSION = {
@@ -66,6 +68,14 @@ describe('MissionPage: γρίφοι ανά διαδρομή και άνοιγμ�
     sessionsApi.getJournal.mockResolvedValue([])
     sessionsApi.getContent.mockResolvedValue(CONTENT)
     teamsApi.getMembers.mockResolvedValue([])
+    missionsApi.getMissions.mockResolvedValue([{ id: 'villa-diodati', title: 'Villa Diodati' }])
+  })
+
+  it('δείχνει ονόματα για την αποστολή και τα στοιχεία', async () => {
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Αποστολή: Villa Diodati' })).toBeInTheDocument()
+    expect(screen.getAllByText('Πορτρέτο').length).toBeGreaterThan(0)
+    expect(screen.queryByText('ev-portrait')).not.toBeInTheDocument()
   })
 
   it('δείχνει τους γρίφους κάθε ξεκλείδωτης διαδρομής', async () => {

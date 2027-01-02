@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import JournalPanel from '../components/JournalPanel'
 import TeamDetailPage from './TeamDetailPage'
 
 vi.mock('../api/teamsApi', () => ({
@@ -19,8 +18,4 @@ describe('καθοδήγηση παίκτη', () => {
     expect(link).toHaveAttribute('href', '/missions?team=3')
   })
 
-  it('το ημερολόγιο εξηγεί τη χρήση του', () => {
-    render(<JournalPanel entries={[]} usernames={{}} />)
-    expect(screen.getByText(/κοινό για όλη την ομάδα/)).toBeInTheDocument()
-  })
 })

@@ -128,4 +128,9 @@ describe('JournalPanel', () => {
         await user.click(screen.getByRole('button', { name: 'Σύνδεση' }))
         expect(await screen.findByRole('alert')).toHaveTextContent('Αυτός ο συνδυασμός στοιχείων δεν είναι έγκυρος.')
     })
+
+    it('εξηγεί τη χρήση του', () => {
+        render(<JournalPanel entries={[]} usernames={{}} />)
+        expect(screen.getByText(/κοινό για όλη την ομάδα/)).toBeInTheDocument()
+    })
 })

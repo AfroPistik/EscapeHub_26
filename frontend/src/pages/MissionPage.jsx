@@ -264,7 +264,10 @@ function MissionScreen({ id }) {
       }
 
       if (newlyUnlocked.length > 0) {
-        return `Επιτυχής σύνδεση! Ξεκλείδωσε: ${newlyUnlocked.join(', ')}.`
+        const titles = newlyUnlocked.map(
+          stageId => routes.find(r => r.stageId === stageId)?.title ?? stageId,
+        )
+        return `Επιτυχής σύνδεση! Ξεκλείδωσε: ${titles.join(', ')}.`
       }
       return 'Ο συνδυασμός ολοκληρώθηκε.'
     } finally {
@@ -410,7 +413,7 @@ function MissionScreen({ id }) {
         disabled={completed}
         selectedPuzzleId={selectedPuzzleId}
         collaborativeStatuses={collabStatuses}
-        options={answerOptions}
+        options={content.stages.length > 0 ? answerOptions : null}
       />
       <JournalPanel
         entries={entries}

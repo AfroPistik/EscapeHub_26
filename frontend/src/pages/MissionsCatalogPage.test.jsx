@@ -46,9 +46,9 @@ const MISSIONS = [
   },
 ]
 
-const renderPage = () =>
+const renderPage = (url = '/missions') =>
   render(
-    <MemoryRouter initialEntries={['/missions']}>
+    <MemoryRouter initialEntries={[url]}>
       <Routes>
         <Route path="/missions" element={<MissionsCatalogPage />} />
         <Route path="/sessions/:id" element={<div>Οθόνη αποστολής</div>} />
@@ -63,6 +63,11 @@ describe('MissionsCatalogPage', () => {
     teamsApi.getMyTeams.mockResolvedValue(TEAMS)
     missionsApi.getMissions.mockResolvedValue(MISSIONS)
     missionsApi.getActiveTeamSession.mockResolvedValue(null)
+  })
+
+  it('προεπιλέγει την ομάδα από το ?team=', async () => {
+    renderPage('/missions?team=8')
+    expect(await screen.findByRole('combobox')).toHaveValue('8')
   })
 
   it('εμφανίζει μήνυμα όταν η λίστα αποστολών είναι κενή', async () => {
